@@ -1,54 +1,209 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index d0d297ceee9eb729a01d67b63f39e01f20ce1c05..30cc60eceac87158ba3e2c5cdedfb922b66205f9 100644
+index 30cc60eceac87158ba3e2c5cdedfb922b66205f9..ed7198899ef16848d04cb7d209d94bab64427927 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -1,14 +1,14 @@
--:root{--ink:#0c1f16;--bg:#fff;--green:#0f3d2a;--line:#c9d6ce;--flag:#ffd100}
-+:root{color-scheme:dark;--ink:#f2f7f4;--bg:#08130e;--panel:#12261c;--green:#4fbf85;--line:#2a4436;--flag:#ffd100}
- *{box-sizing:border-box}
- body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.35 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 20px)}
--button,input,select{font:inherit;color:inherit;border:2px solid var(--green);border-radius:10px;background:#fff;padding:12px;min-height:52px}
-+button,input,select{font:inherit;color:inherit;border:2px solid var(--green);border-radius:10px;background:var(--panel);padding:12px;min-height:52px}
- button{font-weight:700}
--.go{background:var(--green);color:#fff;width:100%;margin-top:10px}
-+.go{background:var(--green);color:var(--bg);width:100%;margin-top:10px}
- .row{display:flex;gap:8px;align-items:center;margin:10px 0}.row>*{flex:1}
- .big{text-align:center;font-size:clamp(96px,34vw,180px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
- .mid{text-align:center}
--.gps{padding:8px;border-radius:8px;text-align:center;background:var(--flag);font-weight:700}
--.gps.ok{background:#dcefe2}
-+.gps{padding:8px;border-radius:8px;text-align:center;background:var(--flag);color:#08130e;font-weight:700}
-+.gps.ok{background:var(--panel);color:var(--ink)}
+@@ -12,3 +12,5 @@ button{font-weight:700}
  .score{font-size:64px;font-weight:800;text-align:center}
  table{width:100%;border-collapse:collapse;text-align:center}td,th{border-bottom:1px solid var(--line);padding:8px}
  h2{margin:14px 0 6px}
-diff --git a/docs/index.html b/docs/index.html
-index 500a03985c029e9cde6547d2d74d080a6d0e12e8..5c5c72f74ad91b05b2d845d5fe9915b9fa75ae79 100644
---- a/docs/index.html
-+++ b/docs/index.html
-@@ -2,7 +2,7 @@
- <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
- <meta name="apple-mobile-web-app-capable" content="yes">
- <meta name="apple-mobile-web-app-title" content="Golf">
--<meta name="theme-color" content="#0f3d2a">
-+<meta name="theme-color" content="#08130e">
- <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
- <title>Golf</title>
- <link rel="stylesheet" href="css/styles.css">
-diff --git a/docs/manifest.webmanifest b/docs/manifest.webmanifest
-index be02ced2e3ef276fafc00a9508a857c63cd7d448..51184e49cb8a57ffda7964a438f4c47a6f6ee1fe 100644
---- a/docs/manifest.webmanifest
-+++ b/docs/manifest.webmanifest
-@@ -1 +1 @@
--{"name":"Dad's Golf","short_name":"Golf","start_url":"./","scope":"./","display":"standalone","background_color":"#0f3d2a","theme_color":"#0f3d2a","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
-+{"name":"Dad's Golf","short_name":"Golf","start_url":"./","scope":"./","display":"standalone","background_color":"#08130e","theme_color":"#08130e","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
++.home{min-height:120px;font-size:28px;margin-top:35vh}
++label input,label select{min-width:0}
+diff --git a/docs/js/actions.js b/docs/js/actions.js
+index a0ec6851580dccbee3d7a35720c3b88a1da1b85f..069baeb01338bec77038b08ada143569c1cafcd0 100644
+--- a/docs/js/actions.js
++++ b/docs/js/actions.js
+@@ -1,4 +1,4 @@
+-import {S,ui,course,hole,save} from './state.js';
++import {S,ui,course,hole,save,holeRange,$} from './state.js';
+ import {parseCoords} from './geo.js';
+ import {gps,dist} from './gps.js';
+ import {render} from './render.js';
+@@ -10,19 +10,31 @@ export function paste(k){
+ }
+ 
+ 
+-export function go(n){S.hole=(n+course().holes.length)%course().holes.length;save();render();}
+-export function addCourse(n){
+-  const name=prompt('Course name'); if(!name)return;
+-  if(Object.keys(S.scores).length&&!confirm('A new course clears the unfinished card. Continue?'))return;
+-  S.courses.push({name,holes:Array.from({length:n},blankHole)});
+-  S.c=S.courses.length-1;S.hole=0;S.scores={};ui.view='setup';save();render();
++export function go(i){S.hole=i;save();render();}
++// Previous or next hole. Setup covers the whole course, Play only the match holes
++export function step(d){
++  const list=ui.view==='setup'?holeRange(1,course().count||course().holes.length,course().count||course().holes.length):S.play;
++  const i=list.indexOf(S.hole);
++  go(list[(i+d+list.length)%list.length]);
++}
++export function startMatch(){
++  const pick=+$('#pick').value, name=$('#name')?.value.trim(), count=+$('#count').value, from=+$('#from').value, to=+$('#to').value;
++  if(pick<0&&!name)return alert('Type the course name');
++  if(![count,from,to].every(v=>Number.isInteger(v)&&v>=1&&v<=36))return alert('Use whole numbers from 1 to 36');
++  if(from>count||to>count)return alert(`This course has ${count} holes`);
++  if(Object.keys(S.scores).length&&!confirm('This clears the unfinished card. Continue?'))return;
++  if(pick<0){S.courses.push({name,holes:[]});S.c=S.courses.length-1;}else S.c=pick;
++  // Marked points are kept even if the hole count is lowered
++  while(course().holes.length<count)course().holes.push({par:4});
++  course().count=count;
++  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};ui.view='play';save();render();
+ }
+ export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
+-export function next(){S.scores[S.hole]??=hole().par;if(S.hole===course().holes.length-1){ui.view='card';save();render();}else go(S.hole+1);}
++export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();}else step(1);}
+ export function finish(){
+   if(!confirm('Save this round and start a new one?'))return;
+   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
+-  S.scores={};S.hole=0;ui.view='play';save();render();
++  S.scores={};S.play=[];S.hole=0;ui.view='home';save();render();
+ }
+ export function report(){
+   const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;
+@@ -34,5 +46,5 @@ export async function backup(){
+ }
+ export function restore(){
+   const t=prompt('Paste a backup'); if(!t)return;
+-  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,d);save();render();}catch{alert('That backup is not valid');}
++  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
+ }
+diff --git a/docs/js/gps.js b/docs/js/gps.js
+index 5fae49826750301e588efe2c9b555144518c398e..63345a6829d23961b71638fc2cb730e65aa7eb53 100644
+--- a/docs/js/gps.js
++++ b/docs/js/gps.js
+@@ -43,7 +43,7 @@ export function watchTees(go){
+   setInterval(()=>{
+     const f=gps.fix;
+     if(ui.view!=='play'||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
+-    const i=course().holes.findIndex((h,i)=>h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
++    const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
+     if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
+   },5000);
+ }
+diff --git a/docs/js/main.js b/docs/js/main.js
+index 1ee76be4291c58ea44ea671fa173fed6c1a9995c..07ef756337a98b339afaed6f661b42508ed5d01f 100644
+--- a/docs/js/main.js
++++ b/docs/js/main.js
+@@ -1,7 +1,7 @@
+ import {$,S,ui,hole,save} from './state.js';
+ import {gps,startGps,live,mark,watchTees} from './gps.js';
+ import {render} from './render.js';
+-import {go,score,next,finish,report,backup,restore,paste,addCourse} from './actions.js';
++import {go,step,startMatch,score,next,finish,report,backup,restore,paste} from './actions.js';
+ 
+ const app=$('#app');
+ // Keep the screen on and restart GPS when returning to the app
+@@ -17,10 +17,10 @@ app.addEventListener('click',e=>{
+   if(d.v){ui.view=d.v;render();}
+   else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
+   else if(d.h){ui.view='play';go(+d.h);}
+-  else ({prev:()=>go(S.hole-1),nxt:()=>go(S.hole+1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
+-    c18:()=>addCourse(18),c9:()=>addCourse(9),par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
++  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
++    match:()=>{ui.view='match';render();},start:startMatch,cancel:()=>{ui.view=S.play.length?'play':'home';render();},par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
+ });
+-app.addEventListener('change',e=>{if(e.target.id==='pick'){if(Object.keys(S.scores).length&&!confirm('Switching course clears the unfinished card. Continue?'))return render();S.c=+e.target.value;S.hole=0;S.scores={};save();render();}});
++app.addEventListener('change',e=>{if(e.target.id==='pick')render(+e.target.value);});
+ 
+ watchTees(go);
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+diff --git a/docs/js/render.js b/docs/js/render.js
+index fd585cfa3f5d3247378e7ce8f33a5d6efdc84865..4fb88c9bcead355d0b1c9cda8b9661ca4b9881da 100644
+--- a/docs/js/render.js
++++ b/docs/js/render.js
+@@ -4,10 +4,12 @@ import {nav} from './views/shared.js';
+ import {playView} from './views/play.js';
+ import {cardView} from './views/card.js';
+ import {setupView} from './views/setup.js';
++import {homeView,matchView} from './views/match.js';
+ 
+ const views={play:playView,card:cardView,setup:setupView};
+-export function render(){
++export function render(pick){
+   const app=$('#app');
+-  if(!course()){app.innerHTML=`<h2>Add your first course</h2><button class="go" data-a="c18">18 holes</button><button class="go" data-a="c9">9 holes</button><button class="go" data-a="restore">Restore a backup</button>`;return;}
++  if(ui.view==='match'){app.innerHTML=matchView(pick);return;}
++  if(ui.view==='home'||!course()){app.innerHTML=homeView();return;}
+   app.innerHTML=views[ui.view]()+nav(); live();
+ }
+diff --git a/docs/js/state.js b/docs/js/state.js
+index b7ff8c55ba8c2b3a37c3c84442f619700ca67acb..ced97f1dd2d098f40b88ed935c6e7f6a3a3cf044 100644
+--- a/docs/js/state.js
++++ b/docs/js/state.js
+@@ -1,10 +1,13 @@
+ // Everything saved on the phone, plus small shared helpers
+ const KEY='golf1';
+ export const POINTS=['tee','front','middle','back'];
+-export const S={courses:[],c:0,hole:0,scores:{},rounds:[],log:[]};
++export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[]};
+ try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
+-export const ui={view:'play'};
++export const ui={view:'home'};
+ export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{alert('Could not save on this phone');}};
+ export const course=()=>S.courses[S.c];
+ export const hole=()=>course().holes[S.hole];
++if(S.play.length&&course())ui.view='play';
++// Hole numbers (from 0) for a match; "from 10 to 9" wraps round the whole course
++export const holeRange=(from,to,count)=>Array.from({length:(to-from+count)%count+1},(_,i)=>(from-1+i)%count);
+ export const $=s=>document.querySelector(s);
+diff --git a/docs/js/views/card.js b/docs/js/views/card.js
+index 96573bb5abdded398cad5a86448e70e974f7946c..3455f5167662cc53e18a9de9e984f203171a5f08 100644
+--- a/docs/js/views/card.js
++++ b/docs/js/views/card.js
+@@ -2,7 +2,7 @@ import {S,course} from '../state.js';
+ import {esc} from './shared.js';
+ export function cardView(){
+     const played=Object.entries(S.scores), tot=played.reduce((a,[,v])=>a+v,0), par=played.reduce((a,[i])=>a+course().holes[i].par,0);
+-  return `<h2>${esc(course().name)}: ${tot} (${tot-par>0?'+':''}${tot-par})</h2><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${course().holes.map((x,i)=>`<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`).join('')}</table>
++  return `<h2>${esc(course().name)}: ${tot} (${tot-par>0?'+':''}${tot-par})</h2><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`;}).join('')}</table>
+     <button class="go" data-a="finish">Finish round</button>
+     ${S.rounds.slice().reverse().map(r=>`<p>${new Date(r.date).toLocaleDateString()} ${esc(r.course)}: ${Object.values(r.scores).reduce((a,b)=>a+b,0)} over ${Object.keys(r.scores).length} holes</p>`).join('')}`;
+ }
+diff --git a/docs/js/views/match.js b/docs/js/views/match.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e5e7bdc255fbff866727e5658828541fbe7a4679
+--- /dev/null
++++ b/docs/js/views/match.js
+@@ -0,0 +1,16 @@
++import {S,course} from '../state.js';
++import {esc} from './shared.js';
++
++export const homeView=()=>`<button class="go home" data-a="match">Play a match</button>`;
++
++const num=(id,label,v)=>`<label class="row"><span>${label}</span><input id="${id}" type="number" inputmode="numeric" min="1" max="36" value="${v}"></label>`;
++export function matchView(pick=S.courses.length?S.c:-1){
++  const c=S.courses[pick], n=c?c.count||c.holes.length:18;
++  return `<h2>Play a match</h2>
++    <label class="row"><span>Course</span><select id="pick">${S.courses.map((x,i)=>`<option value="${i}" ${i===pick?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="-1" ${c?'':'selected'}>New course</option></select></label>
++    ${c?'':'<label class="row"><span>Name</span><input id="name" autocomplete="off"></label>'}
++    ${num('count','Holes on this course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}
++    <button class="go" data-a="start">Start match</button>
++    <button class="go" data-a="cancel">Back</button>
++    <button class="go" data-a="restore">Restore a backup</button>`;
++}
+diff --git a/docs/js/views/setup.js b/docs/js/views/setup.js
+index a3bf3f0de180d9d5ba2ddd740a59d1487affe40a..fc6e87d06fbd5c39b32df1f3d36ccac5c6fd4ed7 100644
+--- a/docs/js/views/setup.js
++++ b/docs/js/views/setup.js
+@@ -1,10 +1,10 @@
+ import {S,POINTS,hole} from '../state.js';
+-import {holeBar,esc} from './shared.js';
++import {holeBar} from './shared.js';
+ export function setupView(){
+   const h=hole();
+-  return `<div class="row"><select id="pick" aria-label="Course">${S.courses.map((c,i)=>`<option value="${i}" ${i===S.c?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`+holeBar()+`<div id="gps" class="gps" role="status"></div>
++  return holeBar()+`<div id="gps" class="gps" role="status"></div>
+     <div class="row"><span>Par</span><button data-a="par">${h.par}</button></div>
+     ${POINTS.map(k=>`<div class="row"><span>${k[0].toUpperCase()+k.slice(1)}${h[k]?' ✓':''}</span><button data-m="${k}">Mark here</button><button data-p="${k}">Paste</button></div>`).join('')}
+-    <button class="go" data-a="c18">Add 18-hole course</button><button class="go" data-a="c9">Add 9-hole course</button>
++    <button class="go" data-a="match">Play a match</button>
+     <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
+ }
 diff --git a/docs/sw.js b/docs/sw.js
-index 2448aa6a9af3fc1cd3e3de0f3aaef64ca8c74a01..4885ba7409d877b50d66e8e425a96e8528f1a6e8 100644
+index 4885ba7409d877b50d66e8e425a96e8528f1a6e8..840fc5ab722676dfd07d704182341b2da672c5b9 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v2',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png'];
-+const C='golf-v3',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png'];
+-const C='golf-v3',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png'];
++const C='golf-v4',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
