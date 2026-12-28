@@ -1,0 +1,7 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "Run golf app", "type": "node", "request": "launch", "program": "${workspaceFolder}/server.js",
+      "serverReadyAction": { "action": "openExternally", "pattern": "(http://localhost:\\d+)", "uriFormat": "%s" } }
+  ]
+}

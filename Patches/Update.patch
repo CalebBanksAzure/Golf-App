@@ -1,0 +1,495 @@
+diff --git a/.editorconfig b/.editorconfig
+new file mode 100644
+index 0000000000000000000000000000000000000000..c2b0f1c3bc5d1fd82da11d5520019288e400b9cb
+--- /dev/null
++++ b/.editorconfig
+@@ -0,0 +1,6 @@
++root = true
++[*]
++indent_style = space
++indent_size = 2
++end_of_line = lf
++insert_final_newline = true
+diff --git a/.gitattributes b/.gitattributes
+new file mode 100644
+index 0000000000000000000000000000000000000000..d0d6371de329ffb232ba2fb9b79732165a702be7
+--- /dev/null
++++ b/.gitattributes
+@@ -0,0 +1,2 @@
++* text=auto eol=lf
++*.png binary
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000000000000000000000000000000000000..56b5c0e18b352c40e98195546f17948c271b51f3
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,2 @@
++Patches/
++node_modules/
+diff --git a/.vscode/launch.json b/.vscode/launch.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..651745c00a4954e55e02d1fc57c30998d0908642
+--- /dev/null
++++ b/.vscode/launch.json
+@@ -0,0 +1,7 @@
++{
++  "version": "0.2.0",
++  "configurations": [
++    { "name": "Run golf app", "type": "node", "request": "launch", "program": "${workspaceFolder}/server.js",
++      "serverReadyAction": { "action": "openExternally", "pattern": "(http://localhost:\\d+)", "uriFormat": "%s" } }
++  ]
++}
+diff --git a/.vscode/settings.json b/.vscode/settings.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..10faa164459358fbe9d22c84bb9eef45ef49668c
+--- /dev/null
++++ b/.vscode/settings.json
+@@ -0,0 +1,5 @@
++{
++  "editor.tabSize": 2,
++  "editor.formatOnSave": false,
++  "files.eol": "\n"
++}
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..bf588bc3eed45879c9a095f10f846820848117b2
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,15 @@
++# Golf app
++
++Run: `npm.cmd start` (or F5 in VS Code). Test: `npm.cmd test`.
++
++| Path | What it holds |
++| --- | --- |
++| docs/ | The app itself, served by GitHub Pages |
++| docs/js/geo.js | Distance and averaging maths |
++| docs/js/gps.js | Location, marking points, hole detection |
++| docs/js/state.js | Data saved on the phone |
++| docs/js/actions.js | What the buttons do |
++| docs/js/views/ | Play, scorecard and setup screens |
++| tests/ | Checks for the maths |
++
++When you add a file under docs/, add it to the list in docs/sw.js so it works offline.
+diff --git a/docs/css/styles.css b/docs/css/styles.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..d0d297ceee9eb729a01d67b63f39e01f20ce1c05
+--- /dev/null
++++ b/docs/css/styles.css
+@@ -0,0 +1,14 @@
++:root{--ink:#0c1f16;--bg:#fff;--green:#0f3d2a;--line:#c9d6ce;--flag:#ffd100}
++*{box-sizing:border-box}
++body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.35 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 20px)}
++button,input,select{font:inherit;color:inherit;border:2px solid var(--green);border-radius:10px;background:#fff;padding:12px;min-height:52px}
++button{font-weight:700}
++.go{background:var(--green);color:#fff;width:100%;margin-top:10px}
++.row{display:flex;gap:8px;align-items:center;margin:10px 0}.row>*{flex:1}
++.big{text-align:center;font-size:clamp(96px,34vw,180px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
++.mid{text-align:center}
++.gps{padding:8px;border-radius:8px;text-align:center;background:var(--flag);font-weight:700}
++.gps.ok{background:#dcefe2}
++.score{font-size:64px;font-weight:800;text-align:center}
++table{width:100%;border-collapse:collapse;text-align:center}td,th{border-bottom:1px solid var(--line);padding:8px}
++h2{margin:14px 0 6px}
+diff --git a/docs/icon.png b/docs/icon.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..5611654ab9c527ed357ce6ae5f334db4be46e72b
+GIT binary patch
+literal 3037
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/index.html b/docs/index.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..500a03985c029e9cde6547d2d74d080a6d0e12e8
+--- /dev/null
++++ b/docs/index.html
+@@ -0,0 +1,9 @@
++<!doctype html><html lang="en"><head><meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
++<meta name="apple-mobile-web-app-capable" content="yes">
++<meta name="apple-mobile-web-app-title" content="Golf">
++<meta name="theme-color" content="#0f3d2a">
++<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
++<title>Golf</title>
++<link rel="stylesheet" href="css/styles.css">
++</head><body><main id="app"></main><script type="module" src="js/main.js"></script></body></html>
+diff --git a/docs/js/actions.js b/docs/js/actions.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0ec6851580dccbee3d7a35720c3b88a1da1b85f
+--- /dev/null
++++ b/docs/js/actions.js
+@@ -0,0 +1,38 @@
++import {S,ui,course,hole,save} from './state.js';
++import {parseCoords} from './geo.js';
++import {gps,dist} from './gps.js';
++import {render} from './render.js';
++
++export function paste(k){
++  const t=prompt('Paste the coordinates from Google Maps, e.g. -29.812345, 31.012345'); if(!t)return;
++  const p=parseCoords(t); if(!p)return alert('Those do not look like coordinates');
++  hole()[k]=p; save(); render();
++}
++
++
++export function go(n){S.hole=(n+course().holes.length)%course().holes.length;save();render();}
++export function addCourse(n){
++  const name=prompt('Course name'); if(!name)return;
++  if(Object.keys(S.scores).length&&!confirm('A new course clears the unfinished card. Continue?'))return;
++  S.courses.push({name,holes:Array.from({length:n},blankHole)});
++  S.c=S.courses.length-1;S.hole=0;S.scores={};ui.view='setup';save();render();
++}
++export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
++export function next(){S.scores[S.hole]??=hole().par;if(S.hole===course().holes.length-1){ui.view='card';save();render();}else go(S.hole+1);}
++export function finish(){
++  if(!confirm('Save this round and start a new one?'))return;
++  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
++  S.scores={};S.hole=0;ui.view='play';save();render();
++}
++export function report(){
++  const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;
++  S.log.push({time:new Date().toISOString(),course:course().name,hole:S.hole+1,note,fix:gps.fix,middle:hole().middle,shown:dist('middle')});save();alert('Saved');
++}
++export async function backup(){
++  const text=JSON.stringify(S);
++  try{if(navigator.share)await navigator.share({title:'Golf backup',text});else{await navigator.clipboard.writeText(text);alert('Copied');}}catch{}
++}
++export function restore(){
++  const t=prompt('Paste a backup'); if(!t)return;
++  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,d);save();render();}catch{alert('That backup is not valid');}
++}
+diff --git a/docs/js/geo.js b/docs/js/geo.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2474f81cf8f1bcf7f7a20569ad4d5ff44b5dae36
+--- /dev/null
++++ b/docs/js/geo.js
+@@ -0,0 +1,26 @@
++// Pure GPS maths: no browser APIs, so it can be tested in Node
++export function metres(a,b){
++  const R=6371008.8, r=Math.PI/180, dLat=(b.lat-a.lat)*r, dLon=(b.lon-a.lon)*r;
++  const h=Math.sin(dLat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)**2;
++  return 2*R*Math.asin(Math.sqrt(h));
++}
++
++// Blend a new fix with the last one when the cart is standing still
++export function smooth(prev,n){
++  if(!prev||n.t-prev.t>=5000||metres(prev,n)>=Math.min(4,n.acc))return n;
++  const a=1/prev.acc**2,b=1/n.acc**2;
++  return {...n,lat:(prev.lat*a+n.lat*b)/(a+b),lon:(prev.lon*a+n.lon*b)/(a+b),acc:Math.min(prev.acc,n.acc)};
++}
++
++// Accuracy-weighted average of the readings taken while marking a point
++export function average(samples){
++  let w=0,lat=0,lon=0;
++  for(const p of samples){const q=1/p.acc**2;w+=q;lat+=p.lat*q;lon+=p.lon*q;}
++  return {lat:lat/w,lon:lon/w};
++}
++
++export function parseCoords(text){
++  const m=text.match(/^\s*\(?(-?\d+\.\d{4,})\s*,\s*(-?\d+\.\d{4,})\)?\s*$/);
++  if(!m||Math.abs(m[1])>90||Math.abs(m[2])>180)return null;
++  return {lat:+m[1],lon:+m[2]};
++}
+diff --git a/docs/js/gps.js b/docs/js/gps.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5fae49826750301e588efe2c9b555144518c398e
+--- /dev/null
++++ b/docs/js/gps.js
+@@ -0,0 +1,49 @@
++import {metres,smooth,average} from './geo.js';
++import {$,S,ui,hole,course,save} from './state.js';
++
++export const gps={fix:null,marking:null,err:''};
++let watch=null;
++
++function onFix(p){
++  const n={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};
++  const {fix,marking}=gps;
++  gps.err='';
++  if(marking&&n.acc<=10) marking.samples.push(n);
++  if(fix&&n.acc>25&&fix.acc<=25&&n.t-fix.t<10000) return;
++  gps.fix=smooth(fix,n); live();
++}
++export function startGps(){
++  if(!navigator.geolocation){gps.err='This phone has no location service';return;}
++  if(watch!==null) navigator.geolocation.clearWatch(watch);
++  watch=navigator.geolocation.watchPosition(onFix,e=>{gps.err=e.code===1?'Location is blocked. Allow it in Settings.':'Searching for GPS';live();},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
++}
++export const dist=k=>{const p=course()&&hole()[k],f=gps.fix;return p&&f&&Date.now()-f.t<20000?Math.round(metres(f,p)):'–';};
++
++export function live(){
++  const g=$('#gps'); if(!g)return;
++  const {fix,marking,err}=gps;
++  const age=fix?Math.round((Date.now()-fix.t)/1000):0;
++  g.textContent=marking?`Stand still. ${marking.samples.length} good readings`:err||(!fix?'Searching for GPS':age>=20?`GPS is ${age}s old`:`GPS within ${Math.round(fix.acc)} m`);
++  g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
++  if($('#mid')){$('#mid').textContent=dist('middle');$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
++}
++
++export function mark(k,done){
++  if(gps.marking)return;
++  const h=hole(); gps.marking={samples:[]}; live();
++  setTimeout(()=>{
++    const s=gps.marking.samples; gps.marking=null;
++    if(s.length<3){alert('GPS not accurate enough. Stay in the open and try again.');return live();}
++    h[k]=average(s); save(); done();
++  },10000);
++}
++
++// Jump to the hole whose unplayed tee you are standing on
++export function watchTees(go){
++  setInterval(()=>{
++    const f=gps.fix;
++    if(ui.view!=='play'||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
++    const i=course().holes.findIndex((h,i)=>h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
++    if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
++  },5000);
++}
+diff --git a/docs/js/main.js b/docs/js/main.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ee76be4291c58ea44ea671fa173fed6c1a9995c
+--- /dev/null
++++ b/docs/js/main.js
+@@ -0,0 +1,28 @@
++import {$,S,ui,hole,save} from './state.js';
++import {gps,startGps,live,mark,watchTees} from './gps.js';
++import {render} from './render.js';
++import {go,score,next,finish,report,backup,restore,paste,addCourse} from './actions.js';
++
++const app=$('#app');
++// Keep the screen on and restart GPS when returning to the app
++let lock=null;
++async function awake(){try{lock=await navigator.wakeLock?.request('screen');}catch{}}
++document.addEventListener('visibilitychange',()=>{if(!document.hidden){gps.fix=null;startGps();awake();live();}});
++document.addEventListener('click',()=>{if(!lock||lock.released)awake();});
++setInterval(live,1000);
++
++app.addEventListener('click',e=>{
++  const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h]'); if(!t||gps.marking)return;
++  const d=t.dataset;
++  if(d.v){ui.view=d.v;render();}
++  else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
++  else if(d.h){ui.view='play';go(+d.h);}
++  else ({prev:()=>go(S.hole-1),nxt:()=>go(S.hole+1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
++    c18:()=>addCourse(18),c9:()=>addCourse(9),par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
++});
++app.addEventListener('change',e=>{if(e.target.id==='pick'){if(Object.keys(S.scores).length&&!confirm('Switching course clears the unfinished card. Continue?'))return render();S.c=+e.target.value;S.hole=0;S.scores={};save();render();}});
++
++watchTees(go);
++if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
++navigator.storage?.persist?.();
++render(); startGps(); awake();
+diff --git a/docs/js/render.js b/docs/js/render.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd585cfa3f5d3247378e7ce8f33a5d6efdc84865
+--- /dev/null
++++ b/docs/js/render.js
+@@ -0,0 +1,13 @@
++import {$,S,ui,course} from './state.js';
++import {live} from './gps.js';
++import {nav} from './views/shared.js';
++import {playView} from './views/play.js';
++import {cardView} from './views/card.js';
++import {setupView} from './views/setup.js';
++
++const views={play:playView,card:cardView,setup:setupView};
++export function render(){
++  const app=$('#app');
++  if(!course()){app.innerHTML=`<h2>Add your first course</h2><button class="go" data-a="c18">18 holes</button><button class="go" data-a="c9">9 holes</button><button class="go" data-a="restore">Restore a backup</button>`;return;}
++  app.innerHTML=views[ui.view]()+nav(); live();
++}
+diff --git a/docs/js/state.js b/docs/js/state.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7ff8c55ba8c2b3a37c3c84442f619700ca67acb
+--- /dev/null
++++ b/docs/js/state.js
+@@ -0,0 +1,10 @@
++// Everything saved on the phone, plus small shared helpers
++const KEY='golf1';
++export const POINTS=['tee','front','middle','back'];
++export const S={courses:[],c:0,hole:0,scores:{},rounds:[],log:[]};
++try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
++export const ui={view:'play'};
++export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{alert('Could not save on this phone');}};
++export const course=()=>S.courses[S.c];
++export const hole=()=>course().holes[S.hole];
++export const $=s=>document.querySelector(s);
+diff --git a/docs/js/views/card.js b/docs/js/views/card.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..96573bb5abdded398cad5a86448e70e974f7946c
+--- /dev/null
++++ b/docs/js/views/card.js
+@@ -0,0 +1,8 @@
++import {S,course} from '../state.js';
++import {esc} from './shared.js';
++export function cardView(){
++    const played=Object.entries(S.scores), tot=played.reduce((a,[,v])=>a+v,0), par=played.reduce((a,[i])=>a+course().holes[i].par,0);
++  return `<h2>${esc(course().name)}: ${tot} (${tot-par>0?'+':''}${tot-par})</h2><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${course().holes.map((x,i)=>`<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`).join('')}</table>
++    <button class="go" data-a="finish">Finish round</button>
++    ${S.rounds.slice().reverse().map(r=>`<p>${new Date(r.date).toLocaleDateString()} ${esc(r.course)}: ${Object.values(r.scores).reduce((a,b)=>a+b,0)} over ${Object.keys(r.scores).length} holes</p>`).join('')}`;
++}
+diff --git a/docs/js/views/play.js b/docs/js/views/play.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3acedbdc2e01f2b6900d013e031188cc2fcef22
+--- /dev/null
++++ b/docs/js/views/play.js
+@@ -0,0 +1,13 @@
++import {S,hole} from '../state.js';
++import {holeBar} from './shared.js';
++export function playView(){
++  const h=hole(), n=S.scores[S.hole]??h.par;
++  return holeBar()+`<div id="gps" class="gps" role="status"></div>
++    <div class="big" id="mid">–</div><p class="mid">metres to middle of green</p>
++    <div class="row mid"><div>Front <h2 id="front">–</h2></div><div>Back <h2 id="back">–</h2></div></div>
++    ${h.middle?'':'<p class="mid">This green is not marked yet. Open Setup.</p>'}
++    <p class="mid">Par ${h.par}. Your strokes</p>
++    <div class="row"><button data-a="minus" aria-label="One less">−</button><div class="score">${n}</div><button data-a="plus" aria-label="One more">+</button></div>
++    <button class="go" data-a="save">Save score and go on</button>
++    <button class="go" data-a="report">Distance looks wrong</button>`;
++}
+diff --git a/docs/js/views/setup.js b/docs/js/views/setup.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3bf3f0de180d9d5ba2ddd740a59d1487affe40a
+--- /dev/null
++++ b/docs/js/views/setup.js
+@@ -0,0 +1,10 @@
++import {S,POINTS,hole} from '../state.js';
++import {holeBar,esc} from './shared.js';
++export function setupView(){
++  const h=hole();
++  return `<div class="row"><select id="pick" aria-label="Course">${S.courses.map((c,i)=>`<option value="${i}" ${i===S.c?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`+holeBar()+`<div id="gps" class="gps" role="status"></div>
++    <div class="row"><span>Par</span><button data-a="par">${h.par}</button></div>
++    ${POINTS.map(k=>`<div class="row"><span>${k[0].toUpperCase()+k.slice(1)}${h[k]?' ✓':''}</span><button data-m="${k}">Mark here</button><button data-p="${k}">Paste</button></div>`).join('')}
++    <button class="go" data-a="c18">Add 18-hole course</button><button class="go" data-a="c9">Add 9-hole course</button>
++    <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
++}
+diff --git a/docs/js/views/shared.js b/docs/js/views/shared.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e27322681c105790e5623c40578a9015635b1e6
+--- /dev/null
++++ b/docs/js/views/shared.js
+@@ -0,0 +1,4 @@
++import {S} from '../state.js';
++export const nav=()=>`<div class="row"><button data-v="play">Play</button><button data-v="card">Card</button><button data-v="setup">Setup</button></div>`;
++export const holeBar=()=>`<div class="row"><button data-a="prev" aria-label="Previous hole">‹</button><h2 class="mid">Hole ${S.hole+1}</h2><button data-a="nxt" aria-label="Next hole">›</button></div>`;
++export const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+diff --git a/docs/manifest.webmanifest b/docs/manifest.webmanifest
+new file mode 100644
+index 0000000000000000000000000000000000000000..be02ced2e3ef276fafc00a9508a857c63cd7d448
+--- /dev/null
++++ b/docs/manifest.webmanifest
+@@ -0,0 +1 @@
++{"name":"Dad's Golf","short_name":"Golf","start_url":"./","scope":"./","display":"standalone","background_color":"#0f3d2a","theme_color":"#0f3d2a","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+diff --git a/docs/package.json b/docs/package.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..089153bcb5adf57dc25f206a9dad3114c9cff80d
+--- /dev/null
++++ b/docs/package.json
+@@ -0,0 +1 @@
++{"type":"module"}
+diff --git a/docs/sw.js b/docs/sw.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2448aa6a9af3fc1cd3e3de0f3aaef64ca8c74a01
+--- /dev/null
++++ b/docs/sw.js
+@@ -0,0 +1,10 @@
++const C='golf-v2',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png'];
++self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
++self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
++// Fresh copy when signal is good, saved copy after 2.5s or when offline
++self.addEventListener('fetch',e=>{
++  if(e.request.method!=='GET')return;
++  e.respondWith(fetch(e.request,{signal:AbortSignal.timeout(2500),cache:'no-cache'})
++    .then(r=>{if(r.ok){const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));}return r;})
++    .catch(()=>caches.match(e.request,{ignoreSearch:true})));
++});
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..b3475a2da855328f6fb7532244f40e97c24395c1
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1,9 @@
++{
++  "name": "golf-app",
++  "version": "1.0.0",
++  "private": true,
++  "scripts": {
++    "start": "node server.js",
++    "test": "node --test"
++  }
++}
+diff --git a/server.js b/server.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2019a7708db886f525327dffcaeb97ad06969691
+--- /dev/null
++++ b/server.js
+@@ -0,0 +1,9 @@
++const http=require('http'),fs=require('fs'),path=require('path');
++const root=path.join(__dirname,'docs');
++const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png'};
++http.createServer((q,r)=>{
++  let f=path.join(root,q.url.split('?')[0]);
++  if(!f.startsWith(root)){r.writeHead(403);return r.end();}
++  if(f.endsWith(path.sep)||f===root)f=path.join(f,'index.html');
++  fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'Content-Type':types[path.extname(f)]||'text/plain'});r.end(e?'Not found':d);});
++}).listen(3000,()=>console.log('Open http://localhost:3000'));
+diff --git a/tests/geo.test.mjs b/tests/geo.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..90247312a61c9c410af05448ec077c2473b9fd66
+--- /dev/null
++++ b/tests/geo.test.mjs
+@@ -0,0 +1,15 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {metres,average,parseCoords} from '../docs/js/geo.js';
++
++test('0.001 degrees of latitude is about 111 m',()=>{
++  assert.ok(Math.abs(metres({lat:-29.8,lon:31},{lat:-29.801,lon:31})-111.2)<0.5);
++});
++test('averaging favours the more accurate reading',()=>{
++  const p=average([{lat:0,lon:0,acc:3},{lat:1,lon:1,acc:9}]);
++  assert.ok(Math.abs(p.lat-0.1)<1e-9);
++});
++test('rejects text that is not coordinates',()=>{
++  assert.equal(parseCoords('hole 4'),null);
++  assert.deepEqual(parseCoords('-29.81234, 31.01234'),{lat:-29.81234,lon:31.01234});
++});
