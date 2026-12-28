@@ -48,3 +48,10 @@ export function restore(){
   const t=prompt('Paste a backup'); if(!t)return;
   try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
 }
+export function saveName(){S.name=$('#who').value.trim()||S.name;ui.view='home';save();render();}
+export function saveTee(){
+  const date=$('#tdate').value, time=$('#ttime').value, club=$('#tclub').value.trim();
+  if(!date||!time||!club)return alert('Fill in the date, time and club');
+  S.tee={date,time,club};ui.view='home';save();render();
+}
+export function clearTee(){S.tee=null;ui.view='home';save();render();}

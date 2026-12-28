@@ -1,13 +1,20 @@
 // Everything saved on the phone, plus small shared helpers
 const KEY='golf1';
 export const POINTS=['tee','front','middle','back'];
-export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[]};
+export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',tee:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
 export const ui={view:'home'};
 export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{alert('Could not save on this phone');}};
 export const course=()=>S.courses[S.c];
 export const hole=()=>course().holes[S.hole];
 if(S.play.length&&course())ui.view='play';
+// Finished rounds, oldest first, with scores scaled to 18 holes so 9 and 18 hole rounds compare
+export const roundStats=()=>S.rounds.flatMap(r=>{
+  const e=Object.entries(r.scores), c=S.courses.find(c=>c.name===r.course);
+  if(!e.length)return [];
+  const total=e.reduce((a,[,v])=>a+v,0), par=e.reduce((a,[i])=>a+(c?.holes[i]?.par??4),0);
+  return [{date:r.date,course:r.course,holes:e.length,total,score:total*18/e.length,over:(total-par)*18/e.length}];
+});
 // Hole numbers (from 0) for a match; "from 10 to 9" wraps round the whole course
 export const holeRange=(from,to,count)=>Array.from({length:(to-from+count)%count+1},(_,i)=>(from-1+i)%count);
 export const $=s=>document.querySelector(s);
