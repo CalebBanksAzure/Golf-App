@@ -1,7 +1,7 @@
 import {$,S,ui,hole,save} from './state.js';
 import {gps,startGps,live,mark,watchTees} from './gps.js';
 import {render} from './render.js';
-import {go,score,next,finish,report,backup,restore,paste,addCourse} from './actions.js';
+import {go,step,startMatch,score,next,finish,report,backup,restore,paste} from './actions.js';
 
 const app=$('#app');
 // Keep the screen on and restart GPS when returning to the app
@@ -17,10 +17,10 @@ app.addEventListener('click',e=>{
   if(d.v){ui.view=d.v;render();}
   else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
   else if(d.h){ui.view='play';go(+d.h);}
-  else ({prev:()=>go(S.hole-1),nxt:()=>go(S.hole+1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
-    c18:()=>addCourse(18),c9:()=>addCourse(9),par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
+  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
+    match:()=>{ui.view='match';render();},start:startMatch,cancel:()=>{ui.view=S.play.length?'play':'home';render();},par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
 });
-app.addEventListener('change',e=>{if(e.target.id==='pick'){if(Object.keys(S.scores).length&&!confirm('Switching course clears the unfinished card. Continue?'))return render();S.c=+e.target.value;S.hole=0;S.scores={};save();render();}});
+app.addEventListener('change',e=>{if(e.target.id==='pick')render(+e.target.value);});
 
 watchTees(go);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

@@ -1,4 +1,4 @@
-import {S,ui,course,hole,save} from './state.js';
+import {S,ui,course,hole,save,holeRange,$} from './state.js';
 import {parseCoords} from './geo.js';
 import {gps,dist} from './gps.js';
 import {render} from './render.js';
@@ -10,19 +10,31 @@ export function paste(k){
 }
 
 
-export function go(n){S.hole=(n+course().holes.length)%course().holes.length;save();render();}
-export function addCourse(n){
-  const name=prompt('Course name'); if(!name)return;
-  if(Object.keys(S.scores).length&&!confirm('A new course clears the unfinished card. Continue?'))return;
-  S.courses.push({name,holes:Array.from({length:n},blankHole)});
-  S.c=S.courses.length-1;S.hole=0;S.scores={};ui.view='setup';save();render();
+export function go(i){S.hole=i;save();render();}
+// Previous or next hole. Setup covers the whole course, Play only the match holes
+export function step(d){
+  const list=ui.view==='setup'?holeRange(1,course().count||course().holes.length,course().count||course().holes.length):S.play;
+  const i=list.indexOf(S.hole);
+  go(list[(i+d+list.length)%list.length]);
+}
+export function startMatch(){
+  const pick=+$('#pick').value, name=$('#name')?.value.trim(), count=+$('#count').value, from=+$('#from').value, to=+$('#to').value;
+  if(pick<0&&!name)return alert('Type the course name');
+  if(![count,from,to].every(v=>Number.isInteger(v)&&v>=1&&v<=36))return alert('Use whole numbers from 1 to 36');
+  if(from>count||to>count)return alert(`This course has ${count} holes`);
+  if(Object.keys(S.scores).length&&!confirm('This clears the unfinished card. Continue?'))return;
+  if(pick<0){S.courses.push({name,holes:[]});S.c=S.courses.length-1;}else S.c=pick;
+  // Marked points are kept even if the hole count is lowered
+  while(course().holes.length<count)course().holes.push({par:4});
+  course().count=count;
+  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};ui.view='play';save();render();
 }
 export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
-export function next(){S.scores[S.hole]??=hole().par;if(S.hole===course().holes.length-1){ui.view='card';save();render();}else go(S.hole+1);}
+export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();}else step(1);}
 export function finish(){
   if(!confirm('Save this round and start a new one?'))return;
   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
-  S.scores={};S.hole=0;ui.view='play';save();render();
+  S.scores={};S.play=[];S.hole=0;ui.view='home';save();render();
 }
 export function report(){
   const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;
@@ -34,5 +46,5 @@ export async function backup(){
 }
 export function restore(){
   const t=prompt('Paste a backup'); if(!t)return;
-  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,d);save();render();}catch{alert('That backup is not valid');}
+  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
 }

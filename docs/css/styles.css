@@ -12,3 +12,5 @@ button{font-weight:700}
 .score{font-size:64px;font-weight:800;text-align:center}
 table{width:100%;border-collapse:collapse;text-align:center}td,th{border-bottom:1px solid var(--line);padding:8px}
 h2{margin:14px 0 6px}
+.home{min-height:120px;font-size:28px;margin-top:35vh}
+label input,label select{min-width:0}

@@ -43,7 +43,7 @@ export function watchTees(go){
   setInterval(()=>{
     const f=gps.fix;
     if(ui.view!=='play'||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
-    const i=course().holes.findIndex((h,i)=>h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
+    const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
     if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
   },5000);
 }

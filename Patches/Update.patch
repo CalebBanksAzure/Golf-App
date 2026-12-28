@@ -1,209 +1,266 @@
+diff --git a/docs/bg.svg b/docs/bg.svg
+new file mode 100644
+index 0000000..268994a
+--- /dev/null
++++ b/docs/bg.svg
+@@ -0,0 +1,16 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice">
++<defs>
++<radialGradient id="glow" cx="50%" cy="18%" r="65%"><stop offset="0" stop-color="#2a2410"/><stop offset="1" stop-color="#000"/></radialGradient>
++<linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2416"/><stop offset="1" stop-color="#000"/></linearGradient>
++<linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14361f"/><stop offset="1" stop-color="#030a05"/></linearGradient>
++</defs>
++<rect width="400" height="800" fill="url(#glow)"/>
++<path d="M0 520C70 480 140 500 210 530S340 480 400 500V800H0Z" fill="url(#far)"/>
++<path d="M0 520C70 480 140 500 210 530S340 480 400 500" fill="none" stroke="#d9b45b" stroke-opacity=".35"/>
++<path d="M0 650C90 590 190 600 270 640S370 660 400 630V800H0Z" fill="url(#near)"/>
++<path d="M0 650C90 590 190 600 270 640S370 660 400 630" fill="none" stroke="#d9b45b" stroke-opacity=".5"/>
++<ellipse cx="300" cy="690" rx="115" ry="34" fill="#1d4a2a" stroke="#d9b45b" stroke-opacity=".3"/>
++<ellipse cx="312" cy="688" rx="9" ry="3" fill="#000"/>
++<path d="M312 688V540" stroke="#d9b45b" stroke-width="2"/>
++<path d="M312 541L356 555L312 570Z" fill="#d9b45b"/>
++</svg>
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 30cc60eceac87158ba3e2c5cdedfb922b66205f9..ed7198899ef16848d04cb7d209d94bab64427927 100644
+index ed71988..1990154 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -12,3 +12,5 @@ button{font-weight:700}
- .score{font-size:64px;font-weight:800;text-align:center}
- table{width:100%;border-collapse:collapse;text-align:center}td,th{border-bottom:1px solid var(--line);padding:8px}
- h2{margin:14px 0 6px}
-+.home{min-height:120px;font-size:28px;margin-top:35vh}
-+label input,label select{min-width:0}
-diff --git a/docs/js/actions.js b/docs/js/actions.js
-index a0ec6851580dccbee3d7a35720c3b88a1da1b85f..069baeb01338bec77038b08ada143569c1cafcd0 100644
---- a/docs/js/actions.js
-+++ b/docs/js/actions.js
-@@ -1,4 +1,4 @@
--import {S,ui,course,hole,save} from './state.js';
-+import {S,ui,course,hole,save,holeRange,$} from './state.js';
- import {parseCoords} from './geo.js';
- import {gps,dist} from './gps.js';
- import {render} from './render.js';
-@@ -10,19 +10,31 @@ export function paste(k){
- }
- 
- 
--export function go(n){S.hole=(n+course().holes.length)%course().holes.length;save();render();}
--export function addCourse(n){
--  const name=prompt('Course name'); if(!name)return;
--  if(Object.keys(S.scores).length&&!confirm('A new course clears the unfinished card. Continue?'))return;
--  S.courses.push({name,holes:Array.from({length:n},blankHole)});
--  S.c=S.courses.length-1;S.hole=0;S.scores={};ui.view='setup';save();render();
-+export function go(i){S.hole=i;save();render();}
-+// Previous or next hole. Setup covers the whole course, Play only the match holes
-+export function step(d){
-+  const list=ui.view==='setup'?holeRange(1,course().count||course().holes.length,course().count||course().holes.length):S.play;
-+  const i=list.indexOf(S.hole);
-+  go(list[(i+d+list.length)%list.length]);
-+}
-+export function startMatch(){
-+  const pick=+$('#pick').value, name=$('#name')?.value.trim(), count=+$('#count').value, from=+$('#from').value, to=+$('#to').value;
-+  if(pick<0&&!name)return alert('Type the course name');
-+  if(![count,from,to].every(v=>Number.isInteger(v)&&v>=1&&v<=36))return alert('Use whole numbers from 1 to 36');
-+  if(from>count||to>count)return alert(`This course has ${count} holes`);
-+  if(Object.keys(S.scores).length&&!confirm('This clears the unfinished card. Continue?'))return;
-+  if(pick<0){S.courses.push({name,holes:[]});S.c=S.courses.length-1;}else S.c=pick;
-+  // Marked points are kept even if the hole count is lowered
-+  while(course().holes.length<count)course().holes.push({par:4});
-+  course().count=count;
-+  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};ui.view='play';save();render();
- }
- export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
--export function next(){S.scores[S.hole]??=hole().par;if(S.hole===course().holes.length-1){ui.view='card';save();render();}else go(S.hole+1);}
-+export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();}else step(1);}
- export function finish(){
-   if(!confirm('Save this round and start a new one?'))return;
-   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
--  S.scores={};S.hole=0;ui.view='play';save();render();
-+  S.scores={};S.play=[];S.hole=0;ui.view='home';save();render();
- }
- export function report(){
-   const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;
-@@ -34,5 +46,5 @@ export async function backup(){
- }
- export function restore(){
-   const t=prompt('Paste a backup'); if(!t)return;
--  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,d);save();render();}catch{alert('That backup is not valid');}
-+  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
- }
-diff --git a/docs/js/gps.js b/docs/js/gps.js
-index 5fae49826750301e588efe2c9b555144518c398e..63345a6829d23961b71638fc2cb730e65aa7eb53 100644
---- a/docs/js/gps.js
-+++ b/docs/js/gps.js
-@@ -43,7 +43,7 @@ export function watchTees(go){
-   setInterval(()=>{
-     const f=gps.fix;
-     if(ui.view!=='play'||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
--    const i=course().holes.findIndex((h,i)=>h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
-+    const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
-     if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
-   },5000);
- }
-diff --git a/docs/js/main.js b/docs/js/main.js
-index 1ee76be4291c58ea44ea671fa173fed6c1a9995c..07ef756337a98b339afaed6f661b42508ed5d01f 100644
---- a/docs/js/main.js
-+++ b/docs/js/main.js
-@@ -1,7 +1,7 @@
- import {$,S,ui,hole,save} from './state.js';
- import {gps,startGps,live,mark,watchTees} from './gps.js';
- import {render} from './render.js';
--import {go,score,next,finish,report,backup,restore,paste,addCourse} from './actions.js';
-+import {go,step,startMatch,score,next,finish,report,backup,restore,paste} from './actions.js';
- 
- const app=$('#app');
- // Keep the screen on and restart GPS when returning to the app
-@@ -17,10 +17,10 @@ app.addEventListener('click',e=>{
-   if(d.v){ui.view=d.v;render();}
-   else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
-   else if(d.h){ui.view='play';go(+d.h);}
--  else ({prev:()=>go(S.hole-1),nxt:()=>go(S.hole+1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
--    c18:()=>addCourse(18),c9:()=>addCourse(9),par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
-+  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
-+    match:()=>{ui.view='match';render();},start:startMatch,cancel:()=>{ui.view=S.play.length?'play':'home';render();},par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
- });
--app.addEventListener('change',e=>{if(e.target.id==='pick'){if(Object.keys(S.scores).length&&!confirm('Switching course clears the unfinished card. Continue?'))return render();S.c=+e.target.value;S.hole=0;S.scores={};save();render();}});
-+app.addEventListener('change',e=>{if(e.target.id==='pick')render(+e.target.value);});
- 
- watchTees(go);
- if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-diff --git a/docs/js/render.js b/docs/js/render.js
-index fd585cfa3f5d3247378e7ce8f33a5d6efdc84865..4fb88c9bcead355d0b1c9cda8b9661ca4b9881da 100644
---- a/docs/js/render.js
-+++ b/docs/js/render.js
-@@ -4,10 +4,12 @@ import {nav} from './views/shared.js';
- import {playView} from './views/play.js';
- import {cardView} from './views/card.js';
- import {setupView} from './views/setup.js';
-+import {homeView,matchView} from './views/match.js';
- 
- const views={play:playView,card:cardView,setup:setupView};
--export function render(){
-+export function render(pick){
-   const app=$('#app');
--  if(!course()){app.innerHTML=`<h2>Add your first course</h2><button class="go" data-a="c18">18 holes</button><button class="go" data-a="c9">9 holes</button><button class="go" data-a="restore">Restore a backup</button>`;return;}
-+  if(ui.view==='match'){app.innerHTML=matchView(pick);return;}
-+  if(ui.view==='home'||!course()){app.innerHTML=homeView();return;}
-   app.innerHTML=views[ui.view]()+nav(); live();
- }
-diff --git a/docs/js/state.js b/docs/js/state.js
-index b7ff8c55ba8c2b3a37c3c84442f619700ca67acb..ced97f1dd2d098f40b88ed935c6e7f6a3a3cf044 100644
---- a/docs/js/state.js
-+++ b/docs/js/state.js
-@@ -1,10 +1,13 @@
- // Everything saved on the phone, plus small shared helpers
- const KEY='golf1';
- export const POINTS=['tee','front','middle','back'];
--export const S={courses:[],c:0,hole:0,scores:{},rounds:[],log:[]};
-+export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[]};
- try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
--export const ui={view:'play'};
-+export const ui={view:'home'};
- export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{alert('Could not save on this phone');}};
- export const course=()=>S.courses[S.c];
- export const hole=()=>course().holes[S.hole];
-+if(S.play.length&&course())ui.view='play';
-+// Hole numbers (from 0) for a match; "from 10 to 9" wraps round the whole course
-+export const holeRange=(from,to,count)=>Array.from({length:(to-from+count)%count+1},(_,i)=>(from-1+i)%count);
- export const $=s=>document.querySelector(s);
+@@ -1,16 +1,82 @@
+-:root{color-scheme:dark;--ink:#f2f7f4;--bg:#08130e;--panel:#12261c;--green:#4fbf85;--line:#2a4436;--flag:#ffd100}
++:root{color-scheme:dark;--ink:#fbf8ef;--soft:#c9c2ab;--black:#000;--gold:#d9b45b;--gold-hi:#fbe7a6;--gold-lo:#7a5c1c;
++  --rim:linear-gradient(160deg,#fbe7a6 0%,#b8913c 30%,#5e4614 55%,#c9a24b 80%,#fbe7a6 100%);
++  --glass:linear-gradient(180deg,rgba(52,52,48,.82),rgba(14,15,13,.82) 48%,rgba(4,5,4,.86));
++  --display:Optima,Candara,'Segoe UI',system-ui,sans-serif}
+ *{box-sizing:border-box}
+-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.35 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 20px)}
+-button,input,select{font:inherit;color:inherit;border:2px solid var(--green);border-radius:10px;background:var(--panel);padding:12px;min-height:52px}
+-button{font-weight:700}
+-.go{background:var(--green);color:var(--bg);width:100%;margin-top:10px}
+-.row{display:flex;gap:8px;align-items:center;margin:10px 0}.row>*{flex:1}
+-.big{text-align:center;font-size:clamp(96px,34vw,180px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+-.mid{text-align:center}
+-.gps{padding:8px;border-radius:8px;text-align:center;background:var(--flag);color:#08130e;font-weight:700}
+-.gps.ok{background:var(--panel);color:var(--ink)}
+-.score{font-size:64px;font-weight:800;text-align:center}
+-table{width:100%;border-collapse:collapse;text-align:center}td,th{border-bottom:1px solid var(--line);padding:8px}
+-h2{margin:14px 0 6px}
+-.home{min-height:120px;font-size:28px;margin-top:35vh}
+-label input,label select{min-width:0}
++html{background:var(--black)}
++body{margin:0;color:var(--ink);font:18px/1.35 -apple-system,system-ui,sans-serif;text-align:center;-webkit-tap-highlight-color:transparent}
++body::before{content:"";position:fixed;inset:0;z-index:-1;background:#000 url(../bg.svg) center bottom/cover no-repeat}
++#app{display:flex;flex-direction:column;gap:12px;width:100%;max-width:440px;min-height:100vh;min-height:100dvh;margin:0 auto;
++  padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px)}
++h1,h2{font-family:var(--display);margin:0;font-weight:700}
++h1{font-size:44px;color:var(--gold-hi)}
++h2{font-size:28px}
++p{margin:0}
++
++/* Gold rim around cut glass */
++button,input,select,.glass{border:2px solid transparent;border-radius:18px;background:var(--glass) padding-box,var(--rim) border-box}
++button,input,select{font:inherit;color:inherit;min-height:56px;min-width:0;padding:10px 12px;text-align:center}
++button{font-weight:700;cursor:pointer;touch-action:manipulation;
++  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 5px 0 #2b2008,0 10px 18px rgba(0,0,0,.65);transition:transform .08s,box-shadow .08s}
++button:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 #2b2008,0 3px 8px rgba(0,0,0,.6)}
++button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold-hi);outline-offset:3px}
++.go{width:100%;flex:none}
++.primary{color:#1c1403;font-size:21px;min-height:62px;
++  background:linear-gradient(180deg,#fdeeb8,#e2bd62 48%,#c59a3d 52%,#e5c36c) padding-box,var(--rim) border-box}
++.glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 30px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
++.stack{display:flex;flex-direction:column;gap:14px}
++.centre{margin:auto 0}
++
++/* Home */
++.crest{width:132px;height:132px;margin:0 auto 6px;display:block}
++.home{min-height:92px;font-size:28px;margin-top:28px;border-radius:999px}
++
++/* Hole switcher and GPS status */
++.holebar{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;gap:10px}
++.holebar button{border-radius:50%;width:60px;height:60px;padding:0 0 6px;font-size:36px;line-height:1;color:var(--gold-hi)}
++.gps{align-self:center;padding:6px 16px;border-radius:999px;background:#ffd100;color:#000;font-weight:700;font-size:16px}
++.gps.ok{background:rgba(0,0,0,.7);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gold-lo)}
++
++/* Distances */
++.lens{padding:14px 10px 0;border-radius:32px;overflow:hidden}
++.big{font-size:clamp(92px,31vw,148px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 4px 24px rgba(251,231,166,.28)}
++.unit{color:var(--soft);font-size:16px}
++.split{display:grid;grid-template-columns:1fr 1fr;margin:12px -10px 0;border-top:1px solid var(--gold-lo)}
++.split>div{padding:8px;color:var(--soft);font-size:15px}
++.split>div+div{border-left:1px solid var(--gold-lo)}
++.split b{display:block;color:var(--ink);font-size:36px;font-variant-numeric:tabular-nums}
++
++/* Strokes */
++.stepper{display:flex;justify-content:center;align-items:center;gap:26px}
++.stepper button{width:68px;height:68px;border-radius:50%;padding:0 0 4px;font-size:36px;line-height:1;color:var(--gold-hi)}
++.score{min-width:96px;font-size:64px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
++
++/* Bottom bar */
++.nav{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 10px);margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;border-radius:999px}
++.nav button{border:0;border-radius:999px;background:transparent;box-shadow:none;min-height:52px;color:var(--soft)}
++.nav button[aria-current]{background:linear-gradient(180deg,#fdeeb8,#c59a3d);color:#1c1403}
++
++/* Forms */
++.form{padding:16px;border-radius:26px}
++.field{display:flex;flex-direction:column;gap:5px;color:var(--soft);font-size:15px}
++.field input,.field select{width:100%;color:var(--ink);font-size:20px;text-align-last:center}
++.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
++.trio .field{justify-content:space-between}
++
++/* Setup */
++.points{padding:12px;border-radius:26px}
++.point{display:grid;grid-template-columns:1fr 1.35fr 1fr;align-items:center;gap:8px}
++.point button{padding:8px 6px;font-size:16px}
++
++/* Scorecard */
++.total{font-size:64px;line-height:1.1;font-weight:800;color:var(--gold-hi);font-variant-numeric:tabular-nums}
++.sheet{padding:4px 14px;border-radius:26px}
++table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
++th{color:var(--gold);font-size:15px}
++td,th{padding:11px 6px}
++tr+tr td{border-top:1px solid rgba(217,180,91,.28)}
++td:last-child{font-weight:800;font-size:22px}
++tr[data-h]{cursor:pointer}
++.past{color:var(--soft);font-size:16px}
++
++@media (prefers-reduced-motion:reduce){button{transition:none}}
+diff --git a/docs/index.html b/docs/index.html
+index 5c5c72f..2bbfca0 100644
+--- a/docs/index.html
++++ b/docs/index.html
+@@ -2,7 +2,7 @@
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-title" content="Golf">
+-<meta name="theme-color" content="#08130e">
++<meta name="theme-color" content="#000000">
+ <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+ <title>Golf</title>
+ <link rel="stylesheet" href="css/styles.css">
 diff --git a/docs/js/views/card.js b/docs/js/views/card.js
-index 96573bb5abdded398cad5a86448e70e974f7946c..3455f5167662cc53e18a9de9e984f203171a5f08 100644
+index 3455f51..2e24165 100644
 --- a/docs/js/views/card.js
 +++ b/docs/js/views/card.js
-@@ -2,7 +2,7 @@ import {S,course} from '../state.js';
+@@ -2,7 +2,8 @@ import {S,course} from '../state.js';
  import {esc} from './shared.js';
  export function cardView(){
      const played=Object.entries(S.scores), tot=played.reduce((a,[,v])=>a+v,0), par=played.reduce((a,[i])=>a+course().holes[i].par,0);
--  return `<h2>${esc(course().name)}: ${tot} (${tot-par>0?'+':''}${tot-par})</h2><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${course().holes.map((x,i)=>`<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`).join('')}</table>
-+  return `<h2>${esc(course().name)}: ${tot} (${tot-par>0?'+':''}${tot-par})</h2><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`;}).join('')}</table>
-     <button class="go" data-a="finish">Finish round</button>
-     ${S.rounds.slice().reverse().map(r=>`<p>${new Date(r.date).toLocaleDateString()} ${esc(r.course)}: ${Object.values(r.scores).reduce((a,b)=>a+b,0)} over ${Object.keys(r.scores).length} holes</p>`).join('')}`;
+-  return `<h2>${esc(course().name)}: ${tot} (${tot-par>0?'+':''}${tot-par})</h2><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`;}).join('')}</table>
+-    <button class="go" data-a="finish">Finish round</button>
+-    ${S.rounds.slice().reverse().map(r=>`<p>${new Date(r.date).toLocaleDateString()} ${esc(r.course)}: ${Object.values(r.scores).reduce((a,b)=>a+b,0)} over ${Object.keys(r.scores).length} holes</p>`).join('')}`;
++  return `<h2>${esc(course().name)}</h2>
++    <p class="total">${tot} <small>(${tot-par>0?'+':''}${tot-par})</small></p><section class="sheet glass"><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`;}).join('')}</table></section>
++    <button class="go primary" data-a="finish">Finish round</button>
++    ${S.rounds.slice().reverse().map(r=>`<p class="past">${new Date(r.date).toLocaleDateString()} ${esc(r.course)}: ${Object.values(r.scores).reduce((a,b)=>a+b,0)} over ${Object.keys(r.scores).length} holes</p>`).join('')}`;
  }
 diff --git a/docs/js/views/match.js b/docs/js/views/match.js
-new file mode 100644
-index 0000000000000000000000000000000000000000..e5e7bdc255fbff866727e5658828541fbe7a4679
---- /dev/null
+index e5e7bdc..d678b16 100644
+--- a/docs/js/views/match.js
 +++ b/docs/js/views/match.js
-@@ -0,0 +1,16 @@
-+import {S,course} from '../state.js';
-+import {esc} from './shared.js';
-+
-+export const homeView=()=>`<button class="go home" data-a="match">Play a match</button>`;
-+
-+const num=(id,label,v)=>`<label class="row"><span>${label}</span><input id="${id}" type="number" inputmode="numeric" min="1" max="36" value="${v}"></label>`;
-+export function matchView(pick=S.courses.length?S.c:-1){
-+  const c=S.courses[pick], n=c?c.count||c.holes.length:18;
-+  return `<h2>Play a match</h2>
-+    <label class="row"><span>Course</span><select id="pick">${S.courses.map((x,i)=>`<option value="${i}" ${i===pick?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="-1" ${c?'':'selected'}>New course</option></select></label>
-+    ${c?'':'<label class="row"><span>Name</span><input id="name" autocomplete="off"></label>'}
-+    ${num('count','Holes on this course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}
-+    <button class="go" data-a="start">Start match</button>
-+    <button class="go" data-a="cancel">Back</button>
-+    <button class="go" data-a="restore">Restore a backup</button>`;
-+}
+@@ -1,16 +1,21 @@
+ import {S,course} from '../state.js';
+ import {esc} from './shared.js';
+ 
+-export const homeView=()=>`<button class="go home" data-a="match">Play a match</button>`;
++export const homeView=()=>`<section class="centre">
++  <svg class="crest" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="rgba(0,0,0,.6)" stroke="#d9b45b" stroke-width="3"/><circle cx="60" cy="60" r="48" fill="none" stroke="#7a5c1c"/><path d="M52 90V28" stroke="#fbe7a6" stroke-width="4" stroke-linecap="round"/><path d="M54 29L86 40L54 52Z" fill="#d9b45b"/><ellipse cx="60" cy="91" rx="24" ry="5" fill="none" stroke="#d9b45b" stroke-width="2"/></svg>
++  <h1>Dad's Golf</h1>
++  <button class="go primary home" data-a="match">Play a match</button></section>`;
+ 
+-const num=(id,label,v)=>`<label class="row"><span>${label}</span><input id="${id}" type="number" inputmode="numeric" min="1" max="36" value="${v}"></label>`;
++const num=(id,label,v)=>`<label class="field"><span>${label}</span><input id="${id}" type="number" inputmode="numeric" min="1" max="36" value="${v}"></label>`;
+ export function matchView(pick=S.courses.length?S.c:-1){
+   const c=S.courses[pick], n=c?c.count||c.holes.length:18;
+-  return `<h2>Play a match</h2>
+-    <label class="row"><span>Course</span><select id="pick">${S.courses.map((x,i)=>`<option value="${i}" ${i===pick?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="-1" ${c?'':'selected'}>New course</option></select></label>
+-    ${c?'':'<label class="row"><span>Name</span><input id="name" autocomplete="off"></label>'}
+-    ${num('count','Holes on this course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}
+-    <button class="go" data-a="start">Start match</button>
++  return `<div class="centre stack"><h2>Play a match</h2>
++    <section class="form glass stack">
++    <label class="field"><span>Course</span><select id="pick">${S.courses.map((x,i)=>`<option value="${i}" ${i===pick?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="-1" ${c?'':'selected'}>New course</option></select></label>
++    ${c?'':'<label class="field"><span>Name</span><input id="name" autocomplete="off"></label>'}
++    <div class="trio">${num('count','Holes on this course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div>
++    </section>
++    <button class="go primary" data-a="start">Start match</button>
+     <button class="go" data-a="cancel">Back</button>
+-    <button class="go" data-a="restore">Restore a backup</button>`;
++    <button class="go" data-a="restore">Restore a backup</button></div>`;
+ }
+diff --git a/docs/js/views/play.js b/docs/js/views/play.js
+index a3acedb..e473eef 100644
+--- a/docs/js/views/play.js
++++ b/docs/js/views/play.js
+@@ -3,11 +3,11 @@ import {holeBar} from './shared.js';
+ export function playView(){
+   const h=hole(), n=S.scores[S.hole]??h.par;
+   return holeBar()+`<div id="gps" class="gps" role="status"></div>
+-    <div class="big" id="mid">–</div><p class="mid">metres to middle of green</p>
+-    <div class="row mid"><div>Front <h2 id="front">–</h2></div><div>Back <h2 id="back">–</h2></div></div>
+-    ${h.middle?'':'<p class="mid">This green is not marked yet. Open Setup.</p>'}
+-    <p class="mid">Par ${h.par}. Your strokes</p>
+-    <div class="row"><button data-a="minus" aria-label="One less">−</button><div class="score">${n}</div><button data-a="plus" aria-label="One more">+</button></div>
+-    <button class="go" data-a="save">Save score and go on</button>
++    <section class="lens glass"><div class="big" id="mid">–</div><p class="unit">metres to middle of green</p>
++      <div class="split"><div>Front<b id="front">–</b></div><div>Back<b id="back">–</b></div></div></section>
++    ${h.middle?'':'<p>This green is not marked yet. Open Setup.</p>'}
++    <p class="unit">Par ${h.par}. Your strokes</p>
++    <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div class="score">${n}</div><button data-a="plus" aria-label="One more">+</button></div>
++    <button class="go primary" data-a="save">Save score and go on</button>
+     <button class="go" data-a="report">Distance looks wrong</button>`;
+ }
 diff --git a/docs/js/views/setup.js b/docs/js/views/setup.js
-index a3bf3f0de180d9d5ba2ddd740a59d1487affe40a..fc6e87d06fbd5c39b32df1f3d36ccac5c6fd4ed7 100644
+index fc6e87d..470b4c6 100644
 --- a/docs/js/views/setup.js
 +++ b/docs/js/views/setup.js
-@@ -1,10 +1,10 @@
- import {S,POINTS,hole} from '../state.js';
--import {holeBar,esc} from './shared.js';
-+import {holeBar} from './shared.js';
+@@ -3,8 +3,9 @@ import {holeBar} from './shared.js';
  export function setupView(){
    const h=hole();
--  return `<div class="row"><select id="pick" aria-label="Course">${S.courses.map((c,i)=>`<option value="${i}" ${i===S.c?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`+holeBar()+`<div id="gps" class="gps" role="status"></div>
-+  return holeBar()+`<div id="gps" class="gps" role="status"></div>
-     <div class="row"><span>Par</span><button data-a="par">${h.par}</button></div>
-     ${POINTS.map(k=>`<div class="row"><span>${k[0].toUpperCase()+k.slice(1)}${h[k]?' ✓':''}</span><button data-m="${k}">Mark here</button><button data-p="${k}">Paste</button></div>`).join('')}
--    <button class="go" data-a="c18">Add 18-hole course</button><button class="go" data-a="c9">Add 9-hole course</button>
-+    <button class="go" data-a="match">Play a match</button>
+   return holeBar()+`<div id="gps" class="gps" role="status"></div>
+-    <div class="row"><span>Par</span><button data-a="par">${h.par}</button></div>
+-    ${POINTS.map(k=>`<div class="row"><span>${k[0].toUpperCase()+k.slice(1)}${h[k]?' ✓':''}</span><button data-m="${k}">Mark here</button><button data-p="${k}">Paste</button></div>`).join('')}
++    <button class="go" data-a="par">Par ${h.par}</button>
++    <section class="points glass stack">
++    ${POINTS.map(k=>`<div class="point"><span>${k[0].toUpperCase()+k.slice(1)}${h[k]?' ✓':''}</span><button data-m="${k}">Mark here</button><button data-p="${k}">Paste</button></div>`).join('')}</section>
+     <button class="go" data-a="match">Play a match</button>
      <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
  }
+diff --git a/docs/js/views/shared.js b/docs/js/views/shared.js
+index 2e27322..2ea167a 100644
+--- a/docs/js/views/shared.js
++++ b/docs/js/views/shared.js
+@@ -1,4 +1,4 @@
+-import {S} from '../state.js';
+-export const nav=()=>`<div class="row"><button data-v="play">Play</button><button data-v="card">Card</button><button data-v="setup">Setup</button></div>`;
+-export const holeBar=()=>`<div class="row"><button data-a="prev" aria-label="Previous hole">‹</button><h2 class="mid">Hole ${S.hole+1}</h2><button data-a="nxt" aria-label="Next hole">›</button></div>`;
++import {S,ui} from '../state.js';
++export const nav=()=>`<nav class="nav glass">${[['play','Play'],['card','Card'],['setup','Setup']].map(([v,l])=>`<button data-v="${v}" ${ui.view===v?'aria-current="page"':''}>${l}</button>`).join('')}</nav>`;
++export const holeBar=()=>`<header class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><h2>Hole ${S.hole+1}</h2><button data-a="nxt" aria-label="Next hole">›</button></header>`;
+ export const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+diff --git a/docs/manifest.webmanifest b/docs/manifest.webmanifest
+index 51184e4..b20f402 100644
+--- a/docs/manifest.webmanifest
++++ b/docs/manifest.webmanifest
+@@ -1 +1 @@
+-{"name":"Dad's Golf","short_name":"Golf","start_url":"./","scope":"./","display":"standalone","background_color":"#08130e","theme_color":"#08130e","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
++{"name":"Dad's Golf","short_name":"Golf","start_url":"./","scope":"./","display":"standalone","background_color":"#000000","theme_color":"#000000","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
 diff --git a/docs/sw.js b/docs/sw.js
-index 4885ba7409d877b50d66e8e425a96e8528f1a6e8..840fc5ab722676dfd07d704182341b2da672c5b9 100644
+index 840fc5a..7cfd061 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v3',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png'];
-+const C='golf-v4',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png'];
+-const C='golf-v4',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png'];
++const C='golf-v5',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg.svg'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
+diff --git a/server.js b/server.js
+index 2019a77..87c09d4 100644
+--- a/server.js
++++ b/server.js
+@@ -1,6 +1,6 @@
+ const http=require('http'),fs=require('fs'),path=require('path');
+ const root=path.join(__dirname,'docs');
+-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png'};
++const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
+ http.createServer((q,r)=>{
+   let f=path.join(root,q.url.split('?')[0]);
+   if(!f.startsWith(root)){r.writeHead(403);return r.end();}

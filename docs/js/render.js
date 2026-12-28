@@ -4,10 +4,12 @@ import {nav} from './views/shared.js';
 import {playView} from './views/play.js';
 import {cardView} from './views/card.js';
 import {setupView} from './views/setup.js';
+import {homeView,matchView} from './views/match.js';
 
 const views={play:playView,card:cardView,setup:setupView};
-export function render(){
+export function render(pick){
   const app=$('#app');
-  if(!course()){app.innerHTML=`<h2>Add your first course</h2><button class="go" data-a="c18">18 holes</button><button class="go" data-a="c9">9 holes</button><button class="go" data-a="restore">Restore a backup</button>`;return;}
+  if(ui.view==='match'){app.innerHTML=matchView(pick);return;}
+  if(ui.view==='home'||!course()){app.innerHTML=homeView();return;}
   app.innerHTML=views[ui.view]()+nav(); live();
 }
