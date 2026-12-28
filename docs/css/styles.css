@@ -1,16 +1,82 @@
-:root{color-scheme:dark;--ink:#f2f7f4;--bg:#08130e;--panel:#12261c;--green:#4fbf85;--line:#2a4436;--flag:#ffd100}
+:root{color-scheme:dark;--ink:#fbf8ef;--soft:#c9c2ab;--black:#000;--gold:#d9b45b;--gold-hi:#fbe7a6;--gold-lo:#7a5c1c;
+  --rim:linear-gradient(160deg,#fbe7a6 0%,#b8913c 30%,#5e4614 55%,#c9a24b 80%,#fbe7a6 100%);
+  --glass:linear-gradient(180deg,rgba(52,52,48,.82),rgba(14,15,13,.82) 48%,rgba(4,5,4,.86));
+  --display:Optima,Candara,'Segoe UI',system-ui,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.35 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 20px)}
-button,input,select{font:inherit;color:inherit;border:2px solid var(--green);border-radius:10px;background:var(--panel);padding:12px;min-height:52px}
-button{font-weight:700}
-.go{background:var(--green);color:var(--bg);width:100%;margin-top:10px}
-.row{display:flex;gap:8px;align-items:center;margin:10px 0}.row>*{flex:1}
-.big{text-align:center;font-size:clamp(96px,34vw,180px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-.mid{text-align:center}
-.gps{padding:8px;border-radius:8px;text-align:center;background:var(--flag);color:#08130e;font-weight:700}
-.gps.ok{background:var(--panel);color:var(--ink)}
-.score{font-size:64px;font-weight:800;text-align:center}
-table{width:100%;border-collapse:collapse;text-align:center}td,th{border-bottom:1px solid var(--line);padding:8px}
-h2{margin:14px 0 6px}
-.home{min-height:120px;font-size:28px;margin-top:35vh}
-label input,label select{min-width:0}
+html{background:var(--black)}
+body{margin:0;color:var(--ink);font:18px/1.35 -apple-system,system-ui,sans-serif;text-align:center;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:#000 url(../bg.svg) center bottom/cover no-repeat}
+#app{display:flex;flex-direction:column;gap:12px;width:100%;max-width:440px;min-height:100vh;min-height:100dvh;margin:0 auto;
+  padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px)}
+h1,h2{font-family:var(--display);margin:0;font-weight:700}
+h1{font-size:44px;color:var(--gold-hi)}
+h2{font-size:28px}
+p{margin:0}
+
+/* Gold rim around cut glass */
+button,input,select,.glass{border:2px solid transparent;border-radius:18px;background:var(--glass) padding-box,var(--rim) border-box}
+button,input,select{font:inherit;color:inherit;min-height:56px;min-width:0;padding:10px 12px;text-align:center}
+button{font-weight:700;cursor:pointer;touch-action:manipulation;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 5px 0 #2b2008,0 10px 18px rgba(0,0,0,.65);transition:transform .08s,box-shadow .08s}
+button:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 #2b2008,0 3px 8px rgba(0,0,0,.6)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold-hi);outline-offset:3px}
+.go{width:100%;flex:none}
+.primary{color:#1c1403;font-size:21px;min-height:62px;
+  background:linear-gradient(180deg,#fdeeb8,#e2bd62 48%,#c59a3d 52%,#e5c36c) padding-box,var(--rim) border-box}
+.glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 30px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.stack{display:flex;flex-direction:column;gap:14px}
+.centre{margin:auto 0}
+
+/* Home */
+.crest{width:132px;height:132px;margin:0 auto 6px;display:block}
+.home{min-height:92px;font-size:28px;margin-top:28px;border-radius:999px}
+
+/* Hole switcher and GPS status */
+.holebar{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;gap:10px}
+.holebar button{border-radius:50%;width:60px;height:60px;padding:0 0 6px;font-size:36px;line-height:1;color:var(--gold-hi)}
+.gps{align-self:center;padding:6px 16px;border-radius:999px;background:#ffd100;color:#000;font-weight:700;font-size:16px}
+.gps.ok{background:rgba(0,0,0,.7);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gold-lo)}
+
+/* Distances */
+.lens{padding:14px 10px 0;border-radius:32px;overflow:hidden}
+.big{font-size:clamp(92px,31vw,148px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 4px 24px rgba(251,231,166,.28)}
+.unit{color:var(--soft);font-size:16px}
+.split{display:grid;grid-template-columns:1fr 1fr;margin:12px -10px 0;border-top:1px solid var(--gold-lo)}
+.split>div{padding:8px;color:var(--soft);font-size:15px}
+.split>div+div{border-left:1px solid var(--gold-lo)}
+.split b{display:block;color:var(--ink);font-size:36px;font-variant-numeric:tabular-nums}
+
+/* Strokes */
+.stepper{display:flex;justify-content:center;align-items:center;gap:26px}
+.stepper button{width:68px;height:68px;border-radius:50%;padding:0 0 4px;font-size:36px;line-height:1;color:var(--gold-hi)}
+.score{min-width:96px;font-size:64px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* Bottom bar */
+.nav{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 10px);margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;border-radius:999px}
+.nav button{border:0;border-radius:999px;background:transparent;box-shadow:none;min-height:52px;color:var(--soft)}
+.nav button[aria-current]{background:linear-gradient(180deg,#fdeeb8,#c59a3d);color:#1c1403}
+
+/* Forms */
+.form{padding:16px;border-radius:26px}
+.field{display:flex;flex-direction:column;gap:5px;color:var(--soft);font-size:15px}
+.field input,.field select{width:100%;color:var(--ink);font-size:20px;text-align-last:center}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.trio .field{justify-content:space-between}
+
+/* Setup */
+.points{padding:12px;border-radius:26px}
+.point{display:grid;grid-template-columns:1fr 1.35fr 1fr;align-items:center;gap:8px}
+.point button{padding:8px 6px;font-size:16px}
+
+/* Scorecard */
+.total{font-size:64px;line-height:1.1;font-weight:800;color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.sheet{padding:4px 14px;border-radius:26px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{color:var(--gold);font-size:15px}
+td,th{padding:11px 6px}
+tr+tr td{border-top:1px solid rgba(217,180,91,.28)}
+td:last-child{font-weight:800;font-size:22px}
+tr[data-h]{cursor:pointer}
+.past{color:var(--soft);font-size:16px}
+
+@media (prefers-reduced-motion:reduce){button{transition:none}}
