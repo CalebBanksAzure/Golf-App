@@ -11,6 +11,6 @@ export const photoFailed=url=>{if(url.startsWith(MAPTILER))failed=Date.now();};
 export function source(){
   if(hasMapTiler&&Date.now()-failed>60000)return {
     maptiler:true,max:19,credit:'© MapTiler © OpenStreetMap contributors',
-    url:(z,x,y)=>`${MAPTILER}tiles/satellite-v4/${z}/${x}/${y}?key=${MAPTILER_KEY}`};
+    url:(z,x,y)=>`${MAPTILER}tiles/satellite-v2/${z}/${x}/${y}.jpg?key=${MAPTILER_KEY}`};
   return {maptiler:false,max:18,credit:'Imagery © Esri · Map © OpenStreetMap',url:(z,x,y)=>`${ESRI}${z}/${y}/${x}`};
 }
