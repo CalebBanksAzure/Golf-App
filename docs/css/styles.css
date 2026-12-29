@@ -215,9 +215,12 @@ html,body{height:100%;overflow:hidden}
 .screen>.map{flex:1 1 0;min-height:0;position:relative;overflow:hidden;border-radius:22px}
 .map canvas{position:absolute;inset:0;width:100%;height:100%}
 .nomap{margin-top:40%;color:var(--soft)}
-.yards{position:absolute;top:8px;left:8px;right:8px;display:grid;grid-template-columns:1fr 1.6fr 1fr;align-items:center;padding:4px;border-radius:16px;background:rgba(3,13,11,.78);font-size:13px;color:var(--soft)}
-.yards b{display:block;color:var(--ink);font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
-.yards .main b{font-size:clamp(40px,7vh,60px)}
+/* White distance card down the side, so the hole stays in view */
+.yards{position:absolute;top:8px;right:8px;min-width:76px;padding:4px 8px;border-radius:12px;background:rgba(255,255,255,.95);box-shadow:0 2px 10px rgba(0,0,0,.35);text-align:center;font-size:11px;font-weight:600;color:#55605a}
+.yards div{padding:4px 0}
+.yards div+div{border-top:1px solid #dde3df}
+.yards b{display:block;color:#111;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.yards .main b{color:#1e8a2e;font-size:clamp(30px,5vh,40px)}
 .map .gps{position:absolute;left:8px;bottom:24px;font-size:12px}
 .map .link{position:absolute;right:4px;bottom:20px;font-size:12px;color:#fff;text-shadow:0 1px 4px #000}
 .credit{position:absolute;left:0;right:0;bottom:3px;font-size:10px;color:#fff;text-shadow:0 1px 3px #000}
@@ -226,8 +229,8 @@ html,body{height:100%;overflow:hidden}
 
 /* Zoom buttons and a slimmer score panel */
 .map canvas{touch-action:none}
-.zoom{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
-.zoom button{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;font-size:22px;background-color:rgba(3,13,11,.7)}
+.zoom{position:absolute;left:8px;bottom:56px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;font-size:22px;background-color:rgba(3,13,11,.7)}
 .screen[data-view=play] .dock{gap:4px;padding:6px 8px;border-radius:18px}
 .screen[data-view=play] .holebar{grid-template-columns:40px 1fr 40px}
 .screen[data-view=play] .holebar h2{font-size:18px;line-height:1.1}

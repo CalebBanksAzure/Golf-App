@@ -1,106 +1,163 @@
-diff --git a/docs/css/styles.css b/docs/css/styles.css
-index bf8b405..c819fe3 100644
---- a/docs/css/styles.css
-+++ b/docs/css/styles.css
-@@ -215,9 +215,12 @@ html,body{height:100%;overflow:hidden}
- .screen>.map{flex:1 1 0;min-height:0;position:relative;overflow:hidden;border-radius:22px}
- .map canvas{position:absolute;inset:0;width:100%;height:100%}
- .nomap{margin-top:40%;color:var(--soft)}
--.yards{position:absolute;top:8px;left:8px;right:8px;display:grid;grid-template-columns:1fr 1.6fr 1fr;align-items:center;padding:4px;border-radius:16px;background:rgba(3,13,11,.78);font-size:13px;color:var(--soft)}
--.yards b{display:block;color:var(--ink);font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
--.yards .main b{font-size:clamp(40px,7vh,60px)}
-+/* White distance card down the side, so the hole stays in view */
-+.yards{position:absolute;top:8px;right:8px;min-width:76px;padding:4px 8px;border-radius:12px;background:rgba(255,255,255,.95);box-shadow:0 2px 10px rgba(0,0,0,.35);text-align:center;font-size:11px;font-weight:600;color:#55605a}
-+.yards div{padding:4px 0}
-+.yards div+div{border-top:1px solid #dde3df}
-+.yards b{display:block;color:#111;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
-+.yards .main b{color:#1e8a2e;font-size:clamp(30px,5vh,40px)}
- .map .gps{position:absolute;left:8px;bottom:24px;font-size:12px}
- .map .link{position:absolute;right:4px;bottom:20px;font-size:12px;color:#fff;text-shadow:0 1px 4px #000}
- .credit{position:absolute;left:0;right:0;bottom:3px;font-size:10px;color:#fff;text-shadow:0 1px 3px #000}
-@@ -226,8 +229,8 @@ html,body{height:100%;overflow:hidden}
- 
- /* Zoom buttons and a slimmer score panel */
- .map canvas{touch-action:none}
--.zoom{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
--.zoom button{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;font-size:22px;background-color:rgba(3,13,11,.7)}
-+.zoom{position:absolute;left:8px;bottom:56px;display:flex;flex-direction:column;gap:6px}
-+.zoom button{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;font-size:22px;background-color:rgba(3,13,11,.7)}
- .screen[data-view=play] .dock{gap:4px;padding:6px 8px;border-radius:18px}
- .screen[data-view=play] .holebar{grid-template-columns:40px 1fr 40px}
- .screen[data-view=play] .holebar h2{font-size:18px;line-height:1.1}
+diff --git a/docs/js/art.js b/docs/js/art.js
+index 37b9452..b75ff62 100644
+--- a/docs/js/art.js
++++ b/docs/js/art.js
+@@ -2,25 +2,42 @@
+ const made={};
+ // Seeded, so the speckle and the trees look the same on every redraw
+ const seeded=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+-function speckle(base,light,dark){
+-  return made[base]??=(()=>{
+-    const c=document.createElement('canvas');c.width=c.height=128;
+-    const g=c.getContext('2d'),r=seeded(7);g.fillStyle=base;g.fillRect(0,0,128,128);
+-    for(let i=0;i<1400;i++){g.fillStyle=i%2?light:dark;g.fillRect(r()*128,r()*128,1+r()*2,1+r()*3);}
+-    return c;
++// Blotchy ground with fine grain, so no surface looks flat. Repeats without seams
++function turf(r0,g0,b0,blotch,grain){
++  return made[[r0,g0,b0,blotch,grain]]??=(()=>{
++    const N=256,c=document.createElement('canvas');c.width=c.height=N;
++    const g=c.getContext('2d'),img=g.createImageData(N,N),r=seeded(7);
++    const layer=n=>{
++      const v=Array.from({length:n*n},()=>r()-.5),at=(x,y)=>v[(y%n)*n+x%n],ease=t=>t*t*(3-2*t);
++      return (x,y)=>{const u=x*n/N,w=y*n/N,i=u|0,j=w|0,a=ease(u-i),b=ease(w-j);
++        return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;};
++    };
++    const big=layer(5),mid=layer(19),small=layer(67);
++    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
++      const k=(big(x,y)+mid(x,y)*.7+small(x,y)*.45)*blotch,d=k+(r()-.5)*grain,i=(y*N+x)*4;
++      // Lighter patches lean yellow, like dry grass
++      img.data.set([r0+d+k*.5,g0+d+k*.2,b0+d*.7,255],i);
++    }
++    g.putImageData(img,0,0);return c;
+   })();
+ }
+-// One tree seen from above, with its shadow
++// One tree seen from above: hundreds of small leaf clumps, lit from the top left, with a soft shadow
++const LEAVES=[[52,74,36],[66,86,40],[40,64,36],[74,88,48],[48,70,30]];
+ function sprite(n){
+   return made['tree'+n]??=(()=>{
+-    const c=document.createElement('canvas');c.width=c.height=96;
++    const c=document.createElement('canvas');c.width=c.height=128;
+     const g=c.getContext('2d'),r=seeded(31+n*17);
+     const blob=(x,y,rad,colour)=>{g.beginPath();g.arc(x,y,rad,0,7);g.fillStyle=colour;g.fill();};
+-    blob(56,58,30,'rgba(0,0,0,.38)');
+-    const [low,mid,top]=[['#0d2a14','#1c4a23','#3b7433'],['#12311a','#285a27','#528b37'],['#0b2618','#17432a','#2f6a3d']][n];
+-    for(let i=0;i<9;i++)blob(44+Math.cos(i*.7)*18,44+Math.sin(i*.7)*18,13+r()*5,low);
+-    blob(44,44,23,mid);
+-    for(let i=0;i<14;i++)blob(28+r()*26,26+r()*26,4+r()*6,i<8?mid:top);
++    const shade=g.createRadialGradient(76,80,8,76,80,46);
++    shade.addColorStop(0,'rgba(8,16,6,.6)');shade.addColorStop(.7,'rgba(8,16,6,.4)');shade.addColorStop(1,'rgba(8,16,6,0)');
++    blob(76,80,46,shade);
++    const [R,G,B]=LEAVES[n];
++    for(let i=0;i<420;i++){
++      const a=r()*7,d=Math.sqrt(r())*(34+7*Math.sin(a*5+n)),x=56+Math.cos(a)*d,y=54+Math.sin(a)*d;
++      // Later clumps sit higher, so they catch more light
++      const lit=((56-x)+(54-y))*.6+(i/420)*26-20+(r()-.5)*30;
++      blob(x,y,2+r()*4,`rgb(${R+lit},${G+lit*1.15},${B+lit*.6})`);
++    }
+     return c;
+   })();
+ }
+@@ -33,7 +50,7 @@ export function flag(g,x,y,dpr){
+ }
+ export function drawHole(g,d,screen,m,W,H,turn){
+   const [ox,oy]=screen({lat:d.line[0][0],lon:d.line[0][1]});
+-  const paint=(tex)=>{const p=g.createPattern(tex,'repeat');p.setTransform(new DOMMatrix().translate(ox,oy).rotate(turn*180/Math.PI).scale(m*.3));return p;};
++  const paint=(tex)=>{const p=g.createPattern(tex,'repeat');p.setTransform(new DOMMatrix().translate(ox,oy).rotate(turn*180/Math.PI).scale(m*.25));return p;};
+   const pts=o=>o.map(([lat,lon])=>screen({lat,lon}));
+   // Rounded outline through the middle of each side, so shapes are not jagged
+   const shape=o=>{
+@@ -46,54 +63,50 @@ export function drawHole(g,d,screen,m,W,H,turn){
+   const run=o=>{g.beginPath();pts(o).forEach((p,i)=>g[i?'lineTo':'moveTo'](...p));};
+   const edge=(colour,width)=>{g.strokeStyle=colour;g.lineWidth=width*m;g.stroke();};
+   const fill=style=>{g.fillStyle=style;g.fill();};
+-  // Mown bands across the direction of play
++  // Faint mown bands across the direction of play
+   const stripes=(o,size,alpha,cross)=>{
+     g.save();shape(o);g.clip();
+     const far=W+H;
+-    g.fillStyle=`rgba(255,255,220,${alpha})`;
++    g.fillStyle=`rgba(230,240,180,${alpha})`;
+     for(let y=oy-Math.ceil(far/(size*2*m))*size*2*m;y<oy+far;y+=size*2*m)g.fillRect(-far,y,far*3,size*m);
+-    if(cross){g.fillStyle=`rgba(0,30,0,${alpha})`;for(let x=ox-Math.ceil(far/(size*2*m))*size*2*m;x<ox+far;x+=size*2*m)g.fillRect(x,-far,size*m,far*3);}
++    if(cross){g.fillStyle=`rgba(10,30,0,${alpha})`;for(let x=ox-Math.ceil(far/(size*2*m))*size*2*m;x<ox+far;x+=size*2*m)g.fillRect(x,-far,size*m,far*3);}
+     g.restore();
+   };
+   g.lineCap=g.lineJoin='round';
+-  g.fillStyle=paint(speckle('#2c5a2b','#376b31','#22481f'));g.fillRect(0,0,W,H);
+-  // Lighter first cut along the hole
+-  run(d.line);edge('rgba(96,150,62,.22)',64);run(d.line);edge('rgba(96,150,62,.25)',46);
+-  for(const o of d.wood){shape(o);fill('#17371c');}
++  g.fillStyle=paint(turf(84,98,54,30,20));g.fillRect(0,0,W,H);
++  // Shorter first cut along the hole, faded in from the rough
++  for(const w of [62,54,46,38]){run(d.line);edge('rgba(122,142,70,.11)',w);}
++  for(const o of d.wood){shape(o);edge('rgba(45,60,32,.5)',5);fill(paint(turf(47,62,36,46,44)));}
+   for(const o of d.water){
+-    shape(o);edge('#6b6a45',5);edge('#c9bd8a',2.4);
+-    const p=pts(o),ys=p.map(a=>a[1]),grad=g.createLinearGradient(0,Math.min(...ys),0,Math.max(...ys));
+-    grad.addColorStop(0,'#184f7a');grad.addColorStop(1,'#3f93c4');fill(grad);
+-    g.save();g.clip();
+-    const xs=p.map(a=>a[0]),r=seeded(5);g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=Math.max(1,.4*m);
+-    for(let i=0;i<40;i++){const x=Math.min(...xs)+r()*(Math.max(...xs)-Math.min(...xs)),y=Math.min(...ys)+r()*(Math.max(...ys)-Math.min(...ys));g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+2*m,y-m,x+4*m,y);g.stroke();}
+-    g.restore();
++    shape(o);edge('rgba(150,136,100,.55)',3.5);edge('rgba(58,64,42,.8)',1.4);
++    fill(paint(turf(40,66,70,20,7)));
++    g.save();g.clip();shape(o);edge('rgba(8,22,22,.35)',5);shape(o);edge('rgba(120,140,110,.3)',1.5);g.restore();
+   }
+-  for(const o of d.stream){run(o);edge('#6b6a45',5);run(o);edge('#3480b3',3);}
+-  for(const o of d.fairway){shape(o);edge('#3f7a30',7);edge('#4b8c36',3.5);fill(paint(speckle('#5ea53f','#6bb34a','#529636')));stripes(o,9,.11);}
+-  for(const o of d.teebox){shape(o);edge('rgba(0,0,0,.3)',2);fill(paint(speckle('#6db54a','#7cc356','#5fa541')));stripes(o,3,.14);}
++  for(const o of d.stream){run(o);edge('rgba(150,136,100,.55)',4.5);run(o);edge('#2c474a',2.6);}
++  for(const o of d.fairway){shape(o);edge('rgba(112,136,66,.55)',5);edge('rgba(112,136,66,.8)',2.2);fill(paint(turf(126,158,74,18,14)));stripes(o,7,.1);}
++  for(const o of d.teebox){shape(o);edge('rgba(55,75,35,.5)',1.6);fill(paint(turf(122,148,76,14,16)));stripes(o,2.5,.08);}
+   if(d.green){
+-    shape(d.green);edge('#4c8c35',8);edge('#67ad47',5);fill(paint(speckle('#83cc58','#8fd664','#77bf4f')));
+-    stripes(d.green,3,.09,true);shape(d.green);edge('rgba(255,255,255,.35)',.5);
++    shape(d.green);edge('rgba(116,142,70,.65)',7);edge('#7c9a4e',3.4);fill(paint(turf(150,184,94,10,10)));
++    stripes(d.green,2.5,.05,true);
+   }
+   for(const o of d.bunker){
+-    shape(o);edge('#3f7a30',2.6);fill(paint(speckle('#e7d29b','#f4e3b3','#d0b67c')));
+-    // Shadow under the far lip
+-    g.save();g.clip();shape(o);g.translate(0,1.4*m);edge('rgba(120,90,40,.45)',2.6);g.restore();
+-    shape(o);edge('#f6ecc8',.6);
++    shape(o);edge('rgba(70,88,40,.75)',1.8);edge('#a8966c',.7);fill(paint(turf(211,194,150,22,30)));
++    // Shadow under the near lip
++    g.save();g.clip();shape(o);g.translate(0,1.1*m);edge('rgba(95,72,40,.4)',1.8);g.restore();
+   }
+   // Every tree from the map and the satellite reading, painted back to front
+   const trees=[],r=seeded(11);
+   const add=([lat,lon],size)=>{
+-    const [x,y]=screen({lat:lat+(r()-.5)*3e-5,lon:lon+(r()-.5)*3e-5}),s=size*(.8+r()*.45)*m,kind=Math.floor(r()*3);
++    const [x,y]=screen({lat:lat+(r()-.5)*4e-5,lon:lon+(r()-.5)*4e-5}),s=size*(.7+r()*.65)*m,kind=Math.floor(r()*LEAVES.length);
+     if(x>-s&&x<W+s&&y>-s&&y<H+s)trees.push([x,y,s,kind]);
+   };
+-  for(const p of d.canopy||[])add(p,8.5);
+-  for(const p of d.trees)add(p,10);
++  // A full tree plus a smaller one beside it, so woods look dense and uneven
++  for(const p of d.canopy||[]){add(p,8);add([p[0]+2.2e-5,p[1]+2.4e-5],5.5);}
++  for(const p of d.trees)add(p,9.5);
+   for(const o of d.wood){
+     const lats=o.map(p=>p[0]),lons=o.map(p=>p[1]);shape(o);
+-    for(let a=Math.min(...lats);a<Math.max(...lats);a+=6e-5)for(let b=Math.min(...lons);b<Math.max(...lons);b+=7e-5)
+-      if(g.isPointInPath(...screen({lat:a,lon:b})))add([a,b],9);
++    for(let a=Math.min(...lats);a<Math.max(...lats);a+=5e-5)for(let b=Math.min(...lons);b<Math.max(...lons);b+=6e-5)
++      if(g.isPointInPath(...screen({lat:a,lon:b})))add([a,b],7.5);
+   }
+   for(const [x,y,s,kind] of trees.sort((a,b)=>a[1]-b[1]))g.drawImage(sprite(kind),x-s/2,y-s/2,s,s);
+ }
 diff --git a/docs/js/map.js b/docs/js/map.js
-index 28a049b..ee1c953 100644
+index 8ff6c1f..c2b7599 100644
 --- a/docs/js/map.js
 +++ b/docs/js/map.js
-@@ -3,8 +3,9 @@ import {metres} from './geo.js';
+@@ -3,8 +3,8 @@ import {metres} from './geo.js';
  import {drawHole,flag} from './art.js';
  const URL_='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
  const tiles=new Map();
--let style='drawn';
--try{style=localStorage.getItem('golfmap')||style;}catch{}
-+// Aerial photo unless the drawn map is chosen with the ◐ button
-+let style='photo';
-+try{style=localStorage.getItem('golfmap2')||style;}catch{}
+-// Always opens on the aerial photo. The ◐ button shows the drawn map until the app is reopened
+-let style='photo';
++// Always opens on the drawn map. The ◐ button shows the aerial photo until the app is reopened
++let style='drawn';
  let again=null;
  // How far the person has zoomed and dragged. Starts again on each new hole
  const view={hole:'',zoom:1,x:0,y:0};
-@@ -30,7 +31,7 @@ function controls(cv){
-     again();
-   };
-   for(const b of cv.parentElement.querySelectorAll('[data-z]'))b.onclick=()=>{
--    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';try{localStorage.setItem('golfmap',style);}catch{}}
-+    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';try{localStorage.setItem('golfmap2',style);}catch{}}
-     else if(b.dataset.z==='reset'){view.zoom=1;view.x=view.y=0;}
-     else zoomAt(cv,b.dataset.z==='in'?1.5:1/1.5,cv.width/2,cv.height/2);
-     again();
-@@ -72,21 +73,23 @@ export function drawMap(cv,h,fix,d){
-   cv.parentElement.querySelector('.credit').textContent=drawn?'Map © OpenStreetMap':'Imagery © Esri · Map © OpenStreetMap';
-   if(drawn)drawHole(g,d,screen,scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),W,H,turn);
-   else{
--    const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale/dpr)))), size=256/2**z;
-+    const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale)))), size=256/2**z;
-     const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
-     const range=i=>{const v=corners.map(p=>p[i]);return [Math.floor(Math.min(...v)/size),Math.floor(Math.max(...v)/size)];};
-     const [x0,x1]=range(0),[y0,y1]=range(1);
-     g.setTransform(c,s,-s,c,ax,ay);
-+    // A little brighter and richer, so the fairways stand out in sunlight
-+    g.filter='saturate(1.15) contrast(1.05) brightness(1.08)';
-     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
-       const img=tile(`${z}/${y}/${x}`);
-       if(img)g.drawImage(img,(x*size-m.x)*scale,(y*size-m.y)*scale,size*scale+1,size*scale+1);
-     }
-   }
--  g.setTransform(1,0,0,1,0,0);g.lineWidth=2*dpr;g.strokeStyle='#fff';
-+  g.setTransform(1,0,0,1,0,0);g.filter='none';g.lineWidth=2*dpr;g.strokeStyle='#fff';
-   const path=pts=>{g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...screen(p)));g.stroke();};
-   if(h.green&&!drawn)path(h.green.map(([lat,lon])=>({lat,lon})));
-   path([from,h.middle]);
-   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
--  if(drawn)flag(g,...screen(h.middle),dpr);else dot(h.middle,5,'#ff4d3d');
-+  flag(g,...screen(h.middle),dpr);
-   dot(from,7,on?'#2f8cff':'#fff');
- }
-diff --git a/docs/js/views/play.js b/docs/js/views/play.js
-index 7c9ecc9..d378549 100644
---- a/docs/js/views/play.js
-+++ b/docs/js/views/play.js
-@@ -4,7 +4,7 @@ export function playView(){
-   const h=hole(), n=S.scores[S.hole]??h.par;
-   const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
-   return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Satellite view of this hole"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<p class="nomap">No hole map for this course yet</p>'}
--      <div class="yards"><div>Front<b id="front">–</b></div><div class="main"><b id="mid">–</b>m to middle</div><div>Back<b id="back">–</b></div></div>
-+      <div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>
-       <div id="gps" class="gps" role="status"></div>
-       <button class="link" data-a="report">Distance looks wrong</button></section>
-     <section class="dock glass">
-diff --git a/docs/sw.js b/docs/sw.js
-index 03a2b67..bd9dc06 100644
---- a/docs/sw.js
-+++ b/docs/sw.js
-@@ -1,4 +1,4 @@
--const C='golf-v24',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','courses.json'];
-+const C='golf-v25',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','courses.json'];
- self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
- self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
- // Fresh copy when signal is good, saved copy after 2.5s or when offline

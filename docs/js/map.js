@@ -3,8 +3,9 @@ import {metres} from './geo.js';
 import {drawHole,flag} from './art.js';
 const URL_='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
 const tiles=new Map();
-let style='drawn';
-try{style=localStorage.getItem('golfmap')||style;}catch{}
+// Aerial photo unless the drawn map is chosen with the ◐ button
+let style='photo';
+try{style=localStorage.getItem('golfmap2')||style;}catch{}
 let again=null;
 // How far the person has zoomed and dragged. Starts again on each new hole
 const view={hole:'',zoom:1,x:0,y:0};
@@ -30,7 +31,7 @@ function controls(cv){
     again();
   };
   for(const b of cv.parentElement.querySelectorAll('[data-z]'))b.onclick=()=>{
-    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';try{localStorage.setItem('golfmap',style);}catch{}}
+    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';try{localStorage.setItem('golfmap2',style);}catch{}}
     else if(b.dataset.z==='reset'){view.zoom=1;view.x=view.y=0;}
     else zoomAt(cv,b.dataset.z==='in'?1.5:1/1.5,cv.width/2,cv.height/2);
     again();
@@ -72,21 +73,23 @@ export function drawMap(cv,h,fix,d){
   cv.parentElement.querySelector('.credit').textContent=drawn?'Map © OpenStreetMap':'Imagery © Esri · Map © OpenStreetMap';
   if(drawn)drawHole(g,d,screen,scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),W,H,turn);
   else{
-    const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale/dpr)))), size=256/2**z;
+    const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale)))), size=256/2**z;
     const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
     const range=i=>{const v=corners.map(p=>p[i]);return [Math.floor(Math.min(...v)/size),Math.floor(Math.max(...v)/size)];};
     const [x0,x1]=range(0),[y0,y1]=range(1);
     g.setTransform(c,s,-s,c,ax,ay);
+    // A little brighter and richer, so the fairways stand out in sunlight
+    g.filter='saturate(1.15) contrast(1.05) brightness(1.08)';
     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
       const img=tile(`${z}/${y}/${x}`);
       if(img)g.drawImage(img,(x*size-m.x)*scale,(y*size-m.y)*scale,size*scale+1,size*scale+1);
     }
   }
-  g.setTransform(1,0,0,1,0,0);g.lineWidth=2*dpr;g.strokeStyle='#fff';
+  g.setTransform(1,0,0,1,0,0);g.filter='none';g.lineWidth=2*dpr;g.strokeStyle='#fff';
   const path=pts=>{g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...screen(p)));g.stroke();};
   if(h.green&&!drawn)path(h.green.map(([lat,lon])=>({lat,lon})));
   path([from,h.middle]);
   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
-  if(drawn)flag(g,...screen(h.middle),dpr);else dot(h.middle,5,'#ff4d3d');
+  flag(g,...screen(h.middle),dpr);
   dot(from,7,on?'#2f8cff':'#fff');
 }
