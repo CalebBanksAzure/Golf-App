@@ -1,6 +1,7 @@
 import {metres,smooth,average} from './geo.js';
 import {$,S,ui,hole,course,save,setPoint} from './state.js';
 import {drawMap} from './map.js';
+import {shapes} from './coursedata.js';
 
 export const gps={fix:null,marking:null,err:''};
 let watch=null;
@@ -37,7 +38,7 @@ export function live(){
   const age=fix?Math.round((Date.now()-fix.t)/1000):0;
   g.textContent=marking?`Stand still. ${marking.samples.length} good readings`:err||(!fix?'Searching for GPS':age>=20?`GPS is ${age}s old`:`GPS within ${Math.round(fix.acc)} m`);
   g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
-  if($('#map'))drawMap($('#map'),hole(),fix&&age<20?fix:null);
+  if($('#map'))drawMap($('#map'),hole(),fix&&age<20?fix:null,shapes(course().name,S.hole));
   if($('#mid')){$('#mid').textContent=dist('middle');$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
 }
 

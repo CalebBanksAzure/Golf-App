@@ -3,7 +3,7 @@ import {S,hole,course} from '../state.js';
 export function playView(){
   const h=hole(), n=S.scores[S.hole]??h.par;
   const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
-  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Satellite view of this hole"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<p class="nomap">No hole map for this course yet</p>'}
+  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Satellite view of this hole"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<p class="nomap">No hole map for this course yet</p>'}
       <div class="yards"><div>Front<b id="front">–</b></div><div class="main"><b id="mid">–</b>m to middle</div><div>Back<b id="back">–</b></div></div>
       <div id="gps" class="gps" role="status"></div>
       <button class="link" data-a="report">Distance looks wrong</button></section>
