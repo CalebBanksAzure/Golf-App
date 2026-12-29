@@ -7,9 +7,9 @@ import {cardView} from './views/card.js';
 import {setupView} from './views/setup.js';
 import {matchView} from './views/match.js';
 import {homeView} from './views/home.js';
-import {statsView,coursesView,profileView,teeView,addView,editView} from './views/pages.js';
+import {statsView,coursesView,profileView,addView,editView} from './views/pages.js';
 
-const views={play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,tee:teeView,add:addView,edit:editView};
+const views={play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
 const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
 // Only the middle area scrolls. The bottom bar sits outside it, so it never moves
 let shown='';

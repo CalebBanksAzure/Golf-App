@@ -3,6 +3,35 @@ import {metres} from './geo.js';
 const URL_='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
 const tiles=new Map();
 let again=null;
+// How far the person has zoomed and dragged. Starts again on each new hole
+const view={hole:'',zoom:1,x:0,y:0};
+function zoomAt(cv,k,cx,cy){
+  const zoom=Math.max(.6,Math.min(6,view.zoom*k)), by=zoom/view.zoom, ax=cv.width/2+view.x, ay=cv.height*.38+view.y;
+  view.x=cx+(ax-cx)*by-cv.width/2;view.y=cy+(ay-cy)*by-cv.height*.38;view.zoom=zoom;
+}
+// Pinch or use the buttons to zoom, drag with one finger to look around
+function controls(cv){
+  const down=new Map(), ratio=()=>cv.width/cv.clientWidth;
+  const at=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*ratio(),(e.clientY-r.top)*ratio()];};
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down.set(e.pointerId,at(e));};
+  cv.onpointerup=cv.onpointercancel=e=>down.delete(e.pointerId);
+  cv.onpointermove=e=>{
+    const old=down.get(e.pointerId);if(!old)return;
+    const now=at(e), other=[...down].find(([id])=>id!==e.pointerId)?.[1];
+    down.set(e.pointerId,now);
+    if(other){
+      const was=Math.hypot(old[0]-other[0],old[1]-other[1]), is=Math.hypot(now[0]-other[0],now[1]-other[1]);
+      if(was&&is)zoomAt(cv,is/was,(now[0]+other[0])/2,(now[1]+other[1])/2);
+      view.x+=(now[0]-old[0])/2;view.y+=(now[1]-old[1])/2;
+    }else{view.x+=now[0]-old[0];view.y+=now[1]-old[1];}
+    again();
+  };
+  for(const b of cv.parentElement.querySelectorAll('[data-z]'))b.onclick=()=>{
+    if(b.dataset.z==='reset'){view.zoom=1;view.x=view.y=0;}
+    else zoomAt(cv,b.dataset.z==='in'?1.5:1/1.5,cv.width/2,cv.height/2);
+    again();
+  };
+}
 const world=p=>{const s=Math.sin(p.lat*Math.PI/180);return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};};
 function tile(path){
   let img=tiles.get(path);
@@ -16,20 +45,23 @@ function tile(path){
 }
 export function drawMap(cv,h,fix){
   again=()=>{cv.dataset.key='';if(cv.isConnected)drawMap(cv,h,fix);};
+  if(!cv.onpointerdown)controls(cv);
   const dpr=Math.min(devicePixelRatio||1,2), W=Math.round(cv.clientWidth*dpr), H=Math.round(cv.clientHeight*dpr);
   if(!W||!H||!h.tee||!h.middle)return;
+  const name=`${h.middle?.lat},${h.middle?.lon}`;
+  if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;}
   // Only follow the player while they are on this hole
   const on=fix&&metres(fix,h.middle)<metres(h.tee,h.middle)+120;
   const from=on?fix:h.tee;
-  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on].join();
+  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y].join();
   if(cv.dataset.key===key)return;
   cv.dataset.key=key;cv.width=W;cv.height=H;
   const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
   // Never zoom in closer than about 70 m, or the picture turns to mush
   const min=70/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256);
-  const scale=H*.5/Math.max(Math.hypot(m.x-f.x,m.y-f.y),min);
+  const scale=H*.5/Math.max(Math.hypot(m.x-f.x,m.y-f.y),min)*view.zoom;
   const turn=-Math.PI/2-Math.atan2(m.y-f.y,m.x-f.x), c=Math.cos(turn), s=Math.sin(turn);
-  const ax=W/2, ay=H*.38;
+  const ax=W/2+view.x, ay=H*.38+view.y;
   const screen=p=>{const q=world(p),x=(q.x-m.x)*scale,y=(q.y-m.y)*scale;return [ax+x*c-y*s,ay+x*s+y*c];};
   const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale/dpr)))), size=256/2**z;
   const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});

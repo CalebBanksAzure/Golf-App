@@ -223,3 +223,16 @@ html,body{height:100%;overflow:hidden}
 .credit{position:absolute;left:0;right:0;bottom:3px;font-size:10px;color:#fff;text-shadow:0 1px 3px #000}
 .screen[data-view=play] .dock{margin:0;gap:6px;padding:8px}
 .screen[data-view=play] .primary{min-height:48px}
+
+/* Zoom buttons and a slimmer score panel */
+.map canvas{touch-action:none}
+.zoom{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+.zoom button{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;font-size:22px;background-color:rgba(3,13,11,.7)}
+.screen[data-view=play] .dock{gap:4px;padding:6px 8px;border-radius:18px}
+.screen[data-view=play] .holebar{grid-template-columns:40px 1fr 40px}
+.screen[data-view=play] .holebar h2{font-size:18px;line-height:1.1}
+.screen[data-view=play] .holebar button,.screen[data-view=play] .stepper button:not(.primary){width:40px;height:40px;min-height:40px;font-size:24px}
+.screen[data-view=play] .unit{font-size:11px;line-height:1.1}
+.screen[data-view=play] .stepper{gap:8px}
+.screen[data-view=play] .score{min-width:44px;font-size:28px}
+.screen[data-view=play] .stepper .primary{flex:1;width:auto;height:auto;min-height:44px;padding:4px 10px;border-radius:14px;font-size:16px;color:var(--ink)}

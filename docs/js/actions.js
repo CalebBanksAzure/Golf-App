@@ -49,13 +49,11 @@ export function restore(){
   const t=prompt('Paste a backup'); if(!t)return;
   try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);S.courses.forEach(applyPars);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
 }
-export function saveName(){S.name=$('#who').value.trim()||S.name;ui.view='home';save();render();}
-export function saveTee(){
-  const date=$('#tdate').value, time=$('#ttime').value, club=$('#tclub').value.trim();
-  if(!date||!time||!club)return alert('Fill in the date, time and club');
-  S.tee={date,time,club};ui.view='home';save();render();
+export function saveName(){
+  const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
+  if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
+  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;ui.view='home';save();render();
 }
-export function clearTee(){S.tee=null;ui.view='home';save();render();}
 export function addCourse(){
   const name=$('#name').value.trim(), count=+$('#count').value;
   if(!name)return alert('Type the course name');
