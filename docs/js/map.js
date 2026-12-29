@@ -3,9 +3,8 @@ import {metres} from './geo.js';
 import {drawHole,flag} from './art.js';
 const URL_='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
 const tiles=new Map();
-// Aerial photo unless the drawn map is chosen with the ◐ button
-let style='photo';
-try{style=localStorage.getItem('golfmap2')||style;}catch{}
+// Always opens on the drawn map. The ◐ button shows the aerial photo until the app is reopened
+let style='drawn';
 let again=null;
 // How far the person has zoomed and dragged. Starts again on each new hole
 const view={hole:'',zoom:1,x:0,y:0};
@@ -31,7 +30,7 @@ function controls(cv){
     again();
   };
   for(const b of cv.parentElement.querySelectorAll('[data-z]'))b.onclick=()=>{
-    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';try{localStorage.setItem('golfmap2',style);}catch{}}
+    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';}
     else if(b.dataset.z==='reset'){view.zoom=1;view.x=view.y=0;}
     else zoomAt(cv,b.dataset.z==='in'?1.5:1/1.5,cv.width/2,cv.height/2);
     again();

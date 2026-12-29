@@ -147,17 +147,37 @@ index 37b9452..b75ff62 100644
    for(const [x,y,s,kind] of trees.sort((a,b)=>a[1]-b[1]))g.drawImage(sprite(kind),x-s/2,y-s/2,s,s);
  }
 diff --git a/docs/js/map.js b/docs/js/map.js
-index 8ff6c1f..c2b7599 100644
+index ee1c953..c2b7599 100644
 --- a/docs/js/map.js
 +++ b/docs/js/map.js
-@@ -3,8 +3,8 @@ import {metres} from './geo.js';
+@@ -3,9 +3,8 @@ import {metres} from './geo.js';
  import {drawHole,flag} from './art.js';
  const URL_='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
  const tiles=new Map();
--// Always opens on the aerial photo. The ◐ button shows the drawn map until the app is reopened
+-// Aerial photo unless the drawn map is chosen with the ◐ button
 -let style='photo';
+-try{style=localStorage.getItem('golfmap2')||style;}catch{}
 +// Always opens on the drawn map. The ◐ button shows the aerial photo until the app is reopened
 +let style='drawn';
  let again=null;
  // How far the person has zoomed and dragged. Starts again on each new hole
  const view={hole:'',zoom:1,x:0,y:0};
+@@ -31,7 +30,7 @@ function controls(cv){
+     again();
+   };
+   for(const b of cv.parentElement.querySelectorAll('[data-z]'))b.onclick=()=>{
+-    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';try{localStorage.setItem('golfmap2',style);}catch{}}
++    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';}
+     else if(b.dataset.z==='reset'){view.zoom=1;view.x=view.y=0;}
+     else zoomAt(cv,b.dataset.z==='in'?1.5:1/1.5,cv.width/2,cv.height/2);
+     again();
+diff --git a/docs/sw.js b/docs/sw.js
+index bd9dc06..ed7e0e6 100644
+--- a/docs/sw.js
++++ b/docs/sw.js
+@@ -1,4 +1,4 @@
+-const C='golf-v25',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','courses.json'];
++const C='golf-v26',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','courses.json'];
+ self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
+ self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+ // Fresh copy when signal is good, saved copy after 2.5s or when offline
