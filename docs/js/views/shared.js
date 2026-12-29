@@ -5,7 +5,7 @@ const P={gear:'M10.5 2h3l.5 3 2 .9 2.6-1.8 2 2L18.900 8.700l.8 2 3 .5v2.600l-3 .
   card:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',setup:'M4 7h16M4 17h16M9 4v6M15 14v6'};
 export const icon=n=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 export const nav=()=>{
-  const tabs=['play','card','setup'].includes(ui.view)?['home','play','card','setup']:['home','stats','courses','profile'];
+  const tabs=['play','card','setup'].includes(ui.view)?['home','play','card']:['home','stats','courses','profile'];
   return `<nav class="nav glass">${tabs.map(v=>`<button data-v="${v}" ${ui.view===v?'aria-current="page"':''}>${icon(v)}${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</nav>`;
 };
 export const holeBar=()=>`<header class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><h2>Hole ${S.hole+1}</h2><button data-a="nxt" aria-label="Next hole">›</button></header>`;

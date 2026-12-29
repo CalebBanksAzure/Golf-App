@@ -2,6 +2,7 @@ import {$,S,ui,hole,save} from './state.js';
 import {results,favRows} from './views/match.js';
 import {gps,startGps,live,mark,watchTees} from './gps.js';
 import {render} from './render.js';
+import {loadCourses} from './coursedata.js';
 import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,saveTee,clearTee,addCourse} from './actions.js';
 
 // Lets iPhones show the pressed state the moment a finger lands
@@ -57,3 +58,4 @@ watchTees(go);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
 render(); startGps(); awake();
+loadCourses().then(render);

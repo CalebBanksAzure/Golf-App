@@ -1,0 +1,50 @@
+// Satellite view of the current hole, turned so the green is always at the top
+import {metres} from './geo.js';
+const URL_='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
+const tiles=new Map();
+let again=null;
+const world=p=>{const s=Math.sin(p.lat*Math.PI/180);return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};};
+function tile(path){
+  let img=tiles.get(path);
+  if(!img){
+    img=new Image();img.crossOrigin='anonymous';
+    img.onload=()=>again?.();img.onerror=()=>setTimeout(()=>tiles.delete(path),5000);
+    img.src=URL_+path;tiles.set(path,img);
+    if(tiles.size>150)tiles.delete(tiles.keys().next().value);
+  }
+  return img.complete&&img.naturalWidth?img:null;
+}
+export function drawMap(cv,h,fix){
+  again=()=>{cv.dataset.key='';if(cv.isConnected)drawMap(cv,h,fix);};
+  const dpr=Math.min(devicePixelRatio||1,2), W=Math.round(cv.clientWidth*dpr), H=Math.round(cv.clientHeight*dpr);
+  if(!W||!H||!h.tee||!h.middle)return;
+  // Only follow the player while they are on this hole
+  const on=fix&&metres(fix,h.middle)<metres(h.tee,h.middle)+120;
+  const from=on?fix:h.tee;
+  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on].join();
+  if(cv.dataset.key===key)return;
+  cv.dataset.key=key;cv.width=W;cv.height=H;
+  const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
+  // Never zoom in closer than about 70 m, or the picture turns to mush
+  const min=70/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256);
+  const scale=H*.5/Math.max(Math.hypot(m.x-f.x,m.y-f.y),min);
+  const turn=-Math.PI/2-Math.atan2(m.y-f.y,m.x-f.x), c=Math.cos(turn), s=Math.sin(turn);
+  const ax=W/2, ay=H*.38;
+  const screen=p=>{const q=world(p),x=(q.x-m.x)*scale,y=(q.y-m.y)*scale;return [ax+x*c-y*s,ay+x*s+y*c];};
+  const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale/dpr)))), size=256/2**z;
+  const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
+  const range=i=>{const v=corners.map(p=>p[i]);return [Math.floor(Math.min(...v)/size),Math.floor(Math.max(...v)/size)];};
+  const [x0,x1]=range(0),[y0,y1]=range(1);
+  g.setTransform(c,s,-s,c,ax,ay);
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+    const img=tile(`${z}/${y}/${x}`);
+    if(img)g.drawImage(img,(x*size-m.x)*scale,(y*size-m.y)*scale,size*scale+1,size*scale+1);
+  }
+  g.setTransform(1,0,0,1,0,0);g.lineWidth=2*dpr;g.strokeStyle='#fff';
+  const path=pts=>{g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...screen(p)));g.stroke();};
+  if(h.green)path(h.green.map(([lat,lon])=>({lat,lon})));
+  path([from,h.middle]);
+  const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
+  dot(h.middle,5,'#ff4d3d');
+  dot(from,7,on?'#2f8cff':'#fff');
+}

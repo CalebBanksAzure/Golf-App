@@ -1,5 +1,6 @@
 import {$,S,ui,course} from './state.js';
 import {live} from './gps.js';
+import {applyMap} from './coursedata.js';
 import {nav} from './views/shared.js';
 import {playView} from './views/play.js';
 import {cardView} from './views/card.js';
@@ -22,5 +23,6 @@ function paint(head,body,foot){
 export function render(){
   if(ui.view==='match'){paint(back,matchView(),'');return;}
   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
+  applyMap(course());
   paint(ui.view==='home'?'':back,views[ui.view](),nav()); live();
 }

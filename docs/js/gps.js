@@ -1,5 +1,6 @@
 import {metres,smooth,average} from './geo.js';
 import {$,S,ui,hole,course,save,setPoint} from './state.js';
+import {drawMap} from './map.js';
 
 export const gps={fix:null,marking:null,err:''};
 let watch=null;
@@ -17,7 +18,18 @@ export function startGps(){
   if(watch!==null) navigator.geolocation.clearWatch(watch);
   watch=navigator.geolocation.watchPosition(onFix,e=>{gps.err=e.code===1?'Location is blocked. Allow it in Settings.':'Searching for GPS';live();},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
 }
-export const dist=k=>{const p=course()&&hole()[k],f=gps.fix;return p&&f&&Date.now()-f.t<20000?Math.round(metres(f,p)):'–';};
+// Front and back of the green, measured along the line from the player to its middle
+function edge(f,h,k){
+  const w=Math.cos(h.middle.lat*Math.PI/180), x=(h.middle.lon-f.lon)*w, y=h.middle.lat-f.lat, n=Math.hypot(x,y)||1;
+  const d=h.green.map(([lat,lon])=>((lon-f.lon)*w*x+(lat-f.lat)*y)/n*111195);
+  return Math.max(0,Math.round(k==='front'?Math.min(...d):Math.max(...d)));
+}
+export const dist=k=>{
+  const h=course()&&hole(), f=gps.fix;
+  if(!h||!f||Date.now()-f.t>=20000)return '–';
+  if(k!=='middle'&&h.green&&h.middle)return edge(f,h,k);
+  return h[k]?Math.round(metres(f,h[k])):'–';
+};
 
 export function live(){
   const g=$('#gps'); if(!g)return;
@@ -25,6 +37,7 @@ export function live(){
   const age=fix?Math.round((Date.now()-fix.t)/1000):0;
   g.textContent=marking?`Stand still. ${marking.samples.length} good readings`:err||(!fix?'Searching for GPS':age>=20?`GPS is ${age}s old`:`GPS within ${Math.round(fix.acc)} m`);
   g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
+  if($('#map'))drawMap($('#map'),hole(),fix&&age<20?fix:null);
   if($('#mid')){$('#mid').textContent=dist('middle');$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
 }
 
