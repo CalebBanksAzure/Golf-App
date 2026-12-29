@@ -117,10 +117,6 @@ button:active{transform:scale(.97);box-shadow:inset 0 2px 10px rgba(0,0,0,.4)}
 .nav button[aria-current]{background:rgba(126,232,74,.16);border-radius:20px;box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
 select option{background:#0d1a13}
 .select{display:flex;justify-content:space-between;align-items:center;padding:12px 22px}
-.options{max-height:40vh;overflow-y:auto;display:flex;flex-direction:column;margin-top:8px}
-.options button{flex:none;min-height:48px;border:0;border-bottom:1px solid rgba(255,255,255,.12);border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-align:left;font-weight:500}
-[hidden]{display:none!important}
-#find{width:100%}
 summary{min-height:32px;cursor:pointer;text-align:center}
 details .trio{margin-top:10px}
 button:disabled{opacity:.45;cursor:default}
@@ -128,34 +124,18 @@ button:disabled{opacity:.45;cursor:default}
 /* Course picker: live blur makes phones redraw on every scroll step, so this screen goes without it */
 .stack button,.stack input,.stack .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
 #list{background:#0a1a12}
-.options{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.options button{transition:none;touch-action:pan-y}
-.options button:active{transform:none;box-shadow:none;background:rgba(126,232,74,.16)}
 
-/* Favourite star: its own button, set apart from the course name */
-.opt{display:flex;flex:none;align-items:center;gap:14px;border-bottom:1px solid rgba(255,255,255,.12)}
-.options .opt button{border:0}
-.opt [data-o]{flex:1}
-.options .star{width:48px;text-align:center;padding:0;font-size:26px;color:var(--soft);border-radius:12px}
-.options .star[aria-pressed="true"]{color:#ffd54a}
-
-/* Embossed stars */
-.options .star{display:grid;place-items:center;height:52px}
-.star svg{width:34px;height:34px;overflow:visible;filter:drop-shadow(0 2px 1px rgba(0,0,0,.75))}
-.star .gold{opacity:0;transition:opacity .2s}
-.star .edge{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.38);stroke-width:1.3;stroke-linejoin:round}
-.star[aria-pressed="true"] .gold{opacity:1}
-.star[aria-pressed="true"] .edge{fill:none;stroke:#ffe9a3;stroke-width:.7}
-.star[aria-pressed="true"] svg{animation:pop .45s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 2px 1px rgba(0,0,0,.75)) drop-shadow(0 0 7px rgba(255,196,40,.45))}
-.star:active svg{transform:scale(.85)}
-@keyframes pop{0%{transform:scale(.6) rotate(-25deg)}55%{transform:scale(1.25) rotate(4deg)}100%{transform:none}}
-
-/* Picker motion */
-.opt button{touch-action:manipulation}
-.options .opt [data-o]{border-radius:12px;transition:background-color .25s}
-.options .opt [data-o]:active{transition:none}
-#list:not([hidden]){animation:unfold .26s cubic-bezier(.22,1,.36,1)}
-.select span:last-child{transition:transform .26s cubic-bezier(.22,1,.36,1)}
-.select[aria-expanded="true"] span:last-child{transform:rotate(180deg)}
-@keyframes unfold{from{opacity:0;transform:translateY(-10px) scale(.98)}}
-@media (prefers-reduced-motion:reduce){.star svg,#list:not([hidden]){animation:none!important}.select span:last-child{transition:none}}
+/* Course search and favourites: no animation, blur or filters, so scrolling stays cheap */
+[hidden],.list:empty{display:none!important}
+#find{width:100%;font-size:20px}
+.list{display:block;max-height:45vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 10px;border-radius:20px;background:#0a1a12;box-shadow:none}
+.opt{display:flex;align-items:center;gap:14px;}
+.opt+.opt{border-top:1px solid rgba(255,255,255,.12)}
+.list button{border:0;border-radius:12px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:none;touch-action:manipulation;font-weight:500}
+.list button:active{transform:none;box-shadow:none;background-color:rgba(126,232,74,.16)}
+.list [data-o]{flex:1;text-align:left;padding:12px 8px}
+.list .star{flex:none;width:52px;height:56px;padding:0;background:url(../star-off.svg) center/34px no-repeat}
+.list .star[aria-pressed="true"]{background-image:url(../star-on.svg)}
+.note{color:var(--soft);font-size:15px;padding:12px}
+.chosen{color:var(--soft);font-size:15px}
+.chosen strong{display:block;color:var(--green);font-size:22px}

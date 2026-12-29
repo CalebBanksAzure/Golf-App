@@ -1,6 +1,6 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'docs');
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg'};
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
 http.createServer((q,r)=>{
   let f=path.join(root,q.url.split('?')[0]);
   if(!f.startsWith(root)){r.writeHead(403);return r.end();}

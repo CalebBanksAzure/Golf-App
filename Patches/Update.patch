@@ -1,189 +1,155 @@
-diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 8d63258..46acfb1 100644
---- a/docs/css/styles.css
-+++ b/docs/css/styles.css
-@@ -117,10 +117,6 @@ button:active{transform:scale(.97);box-shadow:inset 0 2px 10px rgba(0,0,0,.4)}
- .nav button[aria-current]{background:rgba(126,232,74,.16);border-radius:20px;box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
- select option{background:#0d1a13}
- .select{display:flex;justify-content:space-between;align-items:center;padding:12px 22px}
--.options{max-height:40vh;overflow-y:auto;display:flex;flex-direction:column;margin-top:8px}
--.options button{flex:none;min-height:48px;border:0;border-bottom:1px solid rgba(255,255,255,.12);border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-align:left;font-weight:500}
--[hidden]{display:none!important}
--#find{width:100%}
- summary{min-height:32px;cursor:pointer;text-align:center}
- details .trio{margin-top:10px}
- button:disabled{opacity:.45;cursor:default}
-@@ -128,34 +124,18 @@ button:disabled{opacity:.45;cursor:default}
- /* Course picker: live blur makes phones redraw on every scroll step, so this screen goes without it */
- .stack button,.stack input,.stack .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
- #list{background:#0a1a12}
--.options{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
--.options button{transition:none;touch-action:pan-y}
--.options button:active{transform:none;box-shadow:none;background:rgba(126,232,74,.16)}
- 
--/* Favourite star: its own button, set apart from the course name */
--.opt{display:flex;flex:none;align-items:center;gap:14px;border-bottom:1px solid rgba(255,255,255,.12)}
--.options .opt button{border:0}
--.opt [data-o]{flex:1}
--.options .star{width:48px;text-align:center;padding:0;font-size:26px;color:var(--soft);border-radius:12px}
--.options .star[aria-pressed="true"]{color:#ffd54a}
--
--/* Embossed stars */
--.options .star{display:grid;place-items:center;height:52px}
--.star svg{width:34px;height:34px;overflow:visible;filter:drop-shadow(0 2px 1px rgba(0,0,0,.75))}
--.star .gold{opacity:0;transition:opacity .2s}
--.star .edge{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.38);stroke-width:1.3;stroke-linejoin:round}
--.star[aria-pressed="true"] .gold{opacity:1}
--.star[aria-pressed="true"] .edge{fill:none;stroke:#ffe9a3;stroke-width:.7}
--.star[aria-pressed="true"] svg{animation:pop .45s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 2px 1px rgba(0,0,0,.75)) drop-shadow(0 0 7px rgba(255,196,40,.45))}
--.star:active svg{transform:scale(.85)}
--@keyframes pop{0%{transform:scale(.6) rotate(-25deg)}55%{transform:scale(1.25) rotate(4deg)}100%{transform:none}}
--
--/* Picker motion */
--.opt button{touch-action:manipulation}
--.options .opt [data-o]{border-radius:12px;transition:background-color .25s}
--.options .opt [data-o]:active{transition:none}
--#list:not([hidden]){animation:unfold .26s cubic-bezier(.22,1,.36,1)}
--.select span:last-child{transition:transform .26s cubic-bezier(.22,1,.36,1)}
--.select[aria-expanded="true"] span:last-child{transform:rotate(180deg)}
--@keyframes unfold{from{opacity:0;transform:translateY(-10px) scale(.98)}}
--@media (prefers-reduced-motion:reduce){.star svg,#list:not([hidden]){animation:none!important}.select span:last-child{transition:none}}
-+/* Course search and favourites: no animation, blur or filters, so scrolling stays cheap */
-+[hidden],.list:empty{display:none!important}
-+#find{width:100%;font-size:20px}
-+.list{display:block;max-height:45vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 10px;border-radius:20px;background:#0a1a12;box-shadow:none}
-+.opt{display:flex;align-items:center;gap:14px;}
-+.opt+.opt{border-top:1px solid rgba(255,255,255,.12)}
-+.list button{border:0;border-radius:12px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:none;touch-action:manipulation;font-weight:500}
-+.list button:active{transform:none;box-shadow:none;background-color:rgba(126,232,74,.16)}
-+.list [data-o]{flex:1;text-align:left;padding:12px 8px}
-+.list .star{flex:none;width:52px;height:56px;padding:0;background:url(../star-off.svg) center/34px no-repeat}
-+.list .star[aria-pressed="true"]{background-image:url(../star-on.svg)}
-+.note{color:var(--soft);font-size:15px;padding:12px}
-+.chosen{color:var(--soft);font-size:15px}
-+.chosen strong{display:block;color:var(--green);font-size:22px}
-diff --git a/docs/js/main.js b/docs/js/main.js
-index e9037ee..466a745 100644
---- a/docs/js/main.js
-+++ b/docs/js/main.js
-@@ -1,5 +1,5 @@
- import {$,S,ui,hole,save} from './state.js';
--import {byFav} from './views/match.js';
-+import {results,favRows} from './views/match.js';
- import {gps,startGps,live,mark,watchTees} from './gps.js';
+diff --git a/docs/js/actions.js b/docs/js/actions.js
+index d132e24..a9bae76 100644
+--- a/docs/js/actions.js
++++ b/docs/js/actions.js
+@@ -1,4 +1,4 @@
+-import {S,ui,course,hole,save,holeRange,$} from './state.js';
++import {S,ui,course,hole,save,holeRange,setPoint,applyPars,$} from './state.js';
+ import {parseCoords} from './geo.js';
+ import {gps,dist} from './gps.js';
  import {render} from './render.js';
- import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,saveTee,clearTee,addCourse} from './actions.js';
-@@ -7,19 +7,12 @@ import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveNam
- // Lets iPhones show the pressed state the moment a finger lands
- document.addEventListener('touchstart',()=>{},{passive:true});
- const app=$('#app');
--// Update the list in place, so it stays open with the same search and scroll position
-+// Change the star where it sits. Nothing moves, so a slip is easy to tap back
- function favourite(star){
--  const name=star.dataset.f, on=!S.favs.includes(name), list=$('.options'), top=list.scrollTop;
-+  const name=star.dataset.f, on=!S.favs.includes(name);
-   S.favs=on?[...S.favs,name]:S.favs.filter(n=>n!==name); save();
--  navigator.vibrate?.(10); star.setAttribute('aria-pressed',on);
--  const rows=[...list.children], before=new Map(rows.map(r=>[r,r.offsetTop]));
--  list.append(...[...rows].sort((a,b)=>byFav(a.firstElementChild.dataset.o,b.firstElementChild.dataset.o)));
--  list.scrollTop=top;
--  // Glide each row from its old place to its new one
--  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const r of rows){
--    const d=before.get(r)-r.offsetTop;
--    if(d)r.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.22,1,.36,1)'});
--  }
-+  for(const b of document.querySelectorAll('[data-f]'))if(b.dataset.f===name)b.setAttribute('aria-pressed',on);
-+  if(!star.closest('#favs'))$('#favs').innerHTML=favRows();
+@@ -6,7 +6,7 @@ import {render} from './render.js';
+ export function paste(k){
+   const t=prompt('Paste the coordinates from Google Maps, e.g. -29.812345, 31.012345'); if(!t)return;
+   const p=parseCoords(t); if(!p)return alert('Those do not look like coordinates');
+-  hole()[k]=p; save(); render();
++  setPoint(course(),S.hole,k,p); save(); render();
  }
- // Keep the screen on and restart GPS when returning to the app
- let lock=null;
-@@ -39,10 +32,9 @@ app.addEventListener('click',e=>{
-   else if(d.h){ui.view='play';go(+d.h);}
-   else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
-     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
--    drop:()=>{const l=$('#list');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,saveTee,clearTee,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
-+    drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,saveTee,clearTee,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
- });
--app.addEventListener('input',e=>{if(e.target.id!=='find')return;const q=e.target.value.toLowerCase();
--  for(const b of document.querySelectorAll('[data-o]'))b.parentElement.hidden=!`${b.dataset.o} ${b.dataset.alias}`.toLowerCase().includes(q);});
-+app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
  
- watchTees(go);
- if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-diff --git a/docs/js/views/match.js b/docs/js/views/match.js
-index 5707b45..593fb22 100644
---- a/docs/js/views/match.js
-+++ b/docs/js/views/match.js
-@@ -5,17 +5,27 @@ import {CLUBS,NINE_HOLES,ALIASES} from '../clubs.js';
- const num=(id,label,v)=>`<label class="field"><span>${label}</span><input id="${id}" type="number" inputmode="numeric" min="1" max="36" value="${v}"></label>`;
- // Favourites first, then everything else, each group A to Z
- export const byFav=(a,b)=>S.favs.includes(b)-S.favs.includes(a)||a.localeCompare(b);
--// Faceted star: gold when favourite, engraved outline when not
--const STAR='<svg viewBox="0 0 32 32" aria-hidden="true"><g class="gold"><path fill="#d99a1e" d="M16 17L16.0 2.5L19.7 11.9Z"/><path fill="#fff3b8" d="M16 17L19.7 11.9L29.8 12.5Z"/><path fill="#a86f0c" d="M16 17L29.8 12.5L22.0 18.9Z"/><path fill="#e8b030" d="M16 17L22.0 18.9L24.5 28.7Z"/><path fill="#8a5806" d="M16 17L24.5 28.7L16.0 23.3Z"/><path fill="#c98d17" d="M16 17L16.0 23.3L7.5 28.7Z"/><path fill="#b67d10" d="M16 17L7.5 28.7L10.0 18.9Z"/><path fill="#ffd657" d="M16 17L10.0 18.9L2.2 12.5Z"/><path fill="#e2a826" d="M16 17L2.2 12.5L12.3 11.9Z"/><path fill="#fffbe0" d="M16 17L12.3 11.9L16.0 2.5Z"/></g><path class="edge" d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z"/></svg>';
--const row=x=>{const f=S.favs.includes(x);return `<div class="opt"><button data-o="${esc(x)}" data-alias="${ALIASES[x]||''}">${esc(x)}</button><button class="star" data-f="${esc(x)}" aria-pressed="${f}" aria-label="Favourite ${esc(x)}">${STAR}</button></div>`;};
-+const names=()=>[...new Set([...S.courses.map(c=>c.name),...CLUBS])];
-+const row=x=>`<div class="opt"><button data-o="${esc(x)}">${esc(x)}</button><button class="star" data-f="${esc(x)}" aria-pressed="${S.favs.includes(x)}" aria-label="Favourite ${esc(x)}"></button></div>`;
-+
-+// Nothing shows until something is typed
-+export function results(q){
-+  q=q.trim().toLowerCase(); if(!q)return '';
-+  const hits=names().filter(x=>`${x} ${ALIASES[x]||''}`.toLowerCase().includes(q)).sort((a,b)=>a.localeCompare(b));
-+  if(!hits.length)return '<p class="note">No course found. Add it under Courses.</p><button data-v="courses">Open Courses</button>';
-+  return hits.slice(0,8).map(row).join('')+(hits.length>8?'<p class="note">Keep typing to see more.</p>':'');
-+}
-+export const favRows=()=>S.favs.length?[...S.favs].sort((a,b)=>a.localeCompare(b)).map(row).join(''):'<p class="note">Tap a star in the search results to add a favourite.</p>';
-+
- export function matchView(){
--  const names=[...new Set([...S.courses.map(c=>c.name),...CLUBS])].sort(byFav);
-   const c=S.courses.find(c=>c.name===ui.pick), n=c?c.count||c.holes.length:NINE_HOLES.includes(ui.pick)?9:18;
--  return `<div class="centre stack"><h2>Start Round</h2>
--    <button class="go select" data-a="drop" aria-expanded="false"><span>${ui.pick?esc(ui.pick):'Select course'}</span><span aria-hidden="true">▾</span></button>
--    <section id="list" class="card glass" hidden><input id="find" type="search" placeholder="Search courses" aria-label="Search courses" autocomplete="off">
--      <div class="options">${names.map(row).join('')}</div></section>
--    ${ui.pick?`<details class="card glass"><summary>Holes (change if not a full round)</summary><div class="trio">${num('count','Holes on course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div></details>`:''}
-+  return `<div class="stack"><h2>Start Round</h2>
-+    <input id="find" type="search" placeholder="Search for a course" aria-label="Search for a course" autocomplete="off">
-+    <div id="results" class="list glass"></div>
-+    <button class="go select" data-a="drop" aria-expanded="false"><span>Favourites</span><span aria-hidden="true">▾</span></button>
-+    <div id="favs" class="list glass" hidden>${favRows()}</div>
-+    ${ui.pick?`<p class="chosen">Selected<strong>${esc(ui.pick)}</strong></p>
-+    <details class="card glass"><summary>Holes (change if not a full round)</summary><div class="trio">${num('count','Holes on course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div></details>`:''}
-     <button class="go primary" data-a="start" ${ui.pick?'':'disabled'}>Start match</button>
-     <button class="go" data-a="cancel">Back</button></div>`;
+ 
+@@ -27,6 +27,7 @@ export function startMatch(){
+   // Marked points are kept even if the hole count is lowered
+   while(course().holes.length<count)course().holes.push({par:4});
+   course().count=count;
++  applyPars(course());
+   S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};ui.view='play';save();render();
  }
-diff --git a/docs/star-off.svg b/docs/star-off.svg
-new file mode 100644
-index 0000000..192e7fb
---- /dev/null
-+++ b/docs/star-off.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 34"><path d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z" fill="#fff" fill-opacity=".04" stroke="#fff" stroke-opacity=".4" stroke-width="1.3" stroke-linejoin="round"/></svg>
-diff --git a/docs/star-on.svg b/docs/star-on.svg
-new file mode 100644
-index 0000000..7f9468e
---- /dev/null
-+++ b/docs/star-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 34"><path d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z" transform="translate(0 1.6)" fill="#000" opacity=".55"/><path fill="#d99a1e" d="M16 17L16.0 2.5L19.7 11.9Z"/><path fill="#fff3b8" d="M16 17L19.7 11.9L29.8 12.5Z"/><path fill="#a86f0c" d="M16 17L29.8 12.5L22.0 18.9Z"/><path fill="#e8b030" d="M16 17L22.0 18.9L24.5 28.7Z"/><path fill="#8a5806" d="M16 17L24.5 28.7L16.0 23.3Z"/><path fill="#c98d17" d="M16 17L16.0 23.3L7.5 28.7Z"/><path fill="#b67d10" d="M16 17L7.5 28.7L10.0 18.9Z"/><path fill="#ffd657" d="M16 17L10.0 18.9L2.2 12.5Z"/><path fill="#e2a826" d="M16 17L2.2 12.5L12.3 11.9Z"/><path fill="#fffbe0" d="M16 17L12.3 11.9L16.0 2.5Z"/><path d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z" fill="none" stroke="#ffe9a3" stroke-width=".7" stroke-linejoin="round"/></svg>
+ export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
+@@ -46,7 +47,7 @@ export async function backup(){
+ }
+ export function restore(){
+   const t=prompt('Paste a backup'); if(!t)return;
+-  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
++  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);S.courses.forEach(applyPars);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
+ }
+ export function saveName(){S.name=$('#who').value.trim()||S.name;ui.view='home';save();render();}
+ export function saveTee(){
+@@ -60,5 +61,5 @@ export function addCourse(){
+   if(!name)return alert('Type the course name');
+   if(!Number.isInteger(count)||count<1||count>36)return alert('Use a whole number of holes from 1 to 36');
+   if(S.courses.some(c=>c.name===name))return alert('That course is already saved');
+-  S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});ui.view='courses';save();render();
++  S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});applyPars(S.courses.at(-1));ui.view='courses';save();render();
+ }
+diff --git a/docs/js/clubs.js b/docs/js/clubs.js
+index ac2e56d..28a3127 100644
+--- a/docs/js/clubs.js
++++ b/docs/js/clubs.js
+@@ -3,6 +3,19 @@ const DURBAN=['Amanzimtoti Country Club','Athlone Golf Club','Bluff National Par
+ const NORTH_COAST=['Prince\'s Grant Golf Estate','Simbithi Country Club','Umhlali Country Club','Zimbali Country Club','Zimbali Lakes Golf Resort'];
+ const ELSEWHERE=['Arabella Golf Club','Bloemfontein Golf Club','Fancourt','George Golf Club','Glendower Golf Club','Humewood Golf Club','Leopard Creek','Maritzburg Golf Club','Mowbray Golf Club','Pearl Valley','Pinnacle Point','Pretoria Country Club','Royal Cape Golf Club','Royal Johannesburg & Kensington','San Lameer','Selborne Golf Estate','Steenberg Golf Club','Victoria Country Club','Westlake Golf Club','Wild Coast Sun Country Club'];
+ export const CLUBS=[...DURBAN,...NORTH_COAST,...ELSEWHERE];
+-export const NINE_HOLES=['Camelot Country Club','Maidstone Golf Club'];
++export const NINE_HOLES=['Maidstone Golf Club'];
++// Par for holes 1 to 18, men's card, from online scorecards. Courses not listed here have no confirmed pars
++export const PARS={
++  'Bluff National Park Golf Club':'534444534443445354',
++  'Camelot Country Club':'434344454435344444',
++  'Cotswold Downs':'544434345444534345',
++  'Durban Country Club':'435344454543453444',
++  'Durban Country Club - Beachwood':'435544344453444453',
++  'Kloof Country Club':'434353544434444453',
++  'Mount Edgecombe - The Lakes':'453444354443445435',
++  'Mount Edgecombe - The Woods':'443434453435453444',
++  'Royal Durban Golf Club':'434453444543534445'};
++// Nine greens played twice from different tees for 18 holes
++export const TWICE=['Camelot Country Club'];
+ // Other names and spellings people search for
+ export const ALIASES={'Durban Country Club - Beachwood':'beechwood','Papwa Sewgolum (Durban Golf Club)':'reservoir hills','Royal Durban Golf Club':'durban royal greyville'};
+diff --git a/docs/js/gps.js b/docs/js/gps.js
+index 63345a6..ddac38e 100644
+--- a/docs/js/gps.js
++++ b/docs/js/gps.js
+@@ -1,5 +1,5 @@
+ import {metres,smooth,average} from './geo.js';
+-import {$,S,ui,hole,course,save} from './state.js';
++import {$,S,ui,hole,course,save,setPoint} from './state.js';
+ 
+ export const gps={fix:null,marking:null,err:''};
+ let watch=null;
+@@ -30,11 +30,11 @@ export function live(){
+ 
+ export function mark(k,done){
+   if(gps.marking)return;
+-  const h=hole(); gps.marking={samples:[]}; live();
++  const c=course(), i=S.hole; gps.marking={samples:[]}; live();
+   setTimeout(()=>{
+     const s=gps.marking.samples; gps.marking=null;
+     if(s.length<3){alert('GPS not accurate enough. Stay in the open and try again.');return live();}
+-    h[k]=average(s); save(); done();
++    setPoint(c,i,k,average(s)); save(); done();
+   },10000);
+ }
+ 
+diff --git a/docs/js/state.js b/docs/js/state.js
+index 46bb1f9..93f7996 100644
+--- a/docs/js/state.js
++++ b/docs/js/state.js
+@@ -1,9 +1,27 @@
+ // Everything saved on the phone, plus small shared helpers
++import {PARS,TWICE} from './clubs.js';
+ const KEY='golf1';
+ export const POINTS=['tee','front','middle','back'];
+ export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',tee:null,favs:[]};
+ try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
+ export const ui={view:'home'};
++const GREEN=['front','middle','back'];
++// Fill in real pars, without overwriting a course whose pars were already changed by hand
++export function applyPars(c){
++  const p=PARS[c.name]; if(!p||c.holes.some(h=>h.par!==4))return;
++  while(c.holes.length<p.length)c.holes.push({par:4});
++  [...p].forEach((n,i)=>c.holes[i].par=+n);
++  if(TWICE.includes(c.name)){
++    if(c.count===9)c.count=18;
++    for(let i=0;i<9;i++)for(const k of GREEN)if(c.holes[i][k])c.holes[i+9][k]??=c.holes[i][k];
++  }
++}
++S.courses.forEach(applyPars);
++// Save a marked point. A green that is played twice is saved for both holes
++export function setPoint(c,i,k,p){
++  c.holes[i][k]=p;
++  if(TWICE.includes(c.name)&&GREEN.includes(k)&&c.holes[(i+9)%18])c.holes[(i+9)%18][k]=p;
++}
+ export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{alert('Could not save on this phone');}};
+ export const course=()=>S.courses[S.c];
+ export const hole=()=>course().holes[S.hole];
+diff --git a/docs/js/views/play.js b/docs/js/views/play.js
+index e473eef..ae4b19d 100644
+--- a/docs/js/views/play.js
++++ b/docs/js/views/play.js
+@@ -1,4 +1,5 @@
+-import {S,hole} from '../state.js';
++import {PARS} from '../clubs.js';
++import {S,hole,course} from '../state.js';
+ import {holeBar} from './shared.js';
+ export function playView(){
+   const h=hole(), n=S.scores[S.hole]??h.par;
+@@ -6,7 +7,7 @@ export function playView(){
+     <section class="lens glass"><div class="big" id="mid">–</div><p class="unit">metres to middle of green</p>
+       <div class="split"><div>Front<b id="front">–</b></div><div>Back<b id="back">–</b></div></div></section>
+     ${h.middle?'':'<p>This green is not marked yet. Open Setup.</p>'}
+-    <p class="unit">Par ${h.par}. Your strokes</p>
++    <p class="unit">Par ${h.par}${!PARS[course().name]&&course().holes.every(x=>x.par===4)?' (not confirmed, change it in Setup)':''}. Your strokes</p>
+     <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div class="score">${n}</div><button data-a="plus" aria-label="One more">+</button></div>
+     <button class="go primary" data-a="save">Save score and go on</button>
+     <button class="go" data-a="report">Distance looks wrong</button>`;
 diff --git a/docs/sw.js b/docs/sw.js
-index ee6d74a..18222c2 100644
+index 18222c2..883172b 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v13',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
-+const C='golf-v14',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
+-const C='golf-v14',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
++const C='golf-v15',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
-diff --git a/server.js b/server.js
-index 50d386d..37c5a89 100644
---- a/server.js
-+++ b/server.js
-@@ -1,6 +1,6 @@
- const http=require('http'),fs=require('fs'),path=require('path');
- const root=path.join(__dirname,'docs');
--const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg'};
-+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
- http.createServer((q,r)=>{
-   let f=path.join(root,q.url.split('?')[0]);
-   if(!f.startsWith(root)){r.writeHead(403);return r.end();}
