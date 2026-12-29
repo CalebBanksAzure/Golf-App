@@ -1,10 +1,10 @@
 // Aerial or drawn view of the current hole, turned so the green is always at the top
 import {metres} from './geo.js';
 import {drawHole,flag} from './art.js';
-import {source,googleCredit,hasGoogle} from './imagery.js';
+import {source,photoFailed,hasMapTiler,LOGO} from './imagery.js';
 const tiles=new Map();
-// Opens on Google's photo when there is a key, otherwise on the drawn map. ◐ switches until reopened
-let style=hasGoogle?'photo':'drawn';
+// Opens on MapTiler's photo when there is a key, otherwise on the drawn map. ◐ switches until reopened
+let style=hasMapTiler?'photo':'drawn';
 let again=null;
 // How far the person has zoomed and dragged. Starts again on each new hole
 const view={hole:'',zoom:1,x:0,y:0};
@@ -41,9 +41,9 @@ function tile(url){
   let img=tiles.get(url);
   if(!img){
     img=new Image();
-    // Esri needs this so the saved copies stay small; Google's photos are not saved
-    if(!url.includes('googleapis'))img.crossOrigin='anonymous';
-    img.onload=()=>again?.();img.onerror=()=>setTimeout(()=>tiles.delete(url),5000);
+    // Keeps Esri's saved copies small, and lets MapTiler check which site is asking
+    img.crossOrigin='anonymous';
+    img.onload=()=>again?.();img.onerror=()=>{photoFailed(url);again?.();setTimeout(()=>tiles.delete(url),5000);};
     img.src=url;tiles.set(url,img);
     if(tiles.size>150)tiles.delete(tiles.keys().next().value);
   }
@@ -72,20 +72,19 @@ export function drawMap(cv,h,fix,d){
   // Course files made before the drawn map have no shapes, so they stay on satellite
   const drawn=style==='drawn'&&!!d?.line;
   const credit=cv.parentElement.querySelector('.credit');
-  credit.textContent=drawn?'Map © OpenStreetMap':'Imagery © Esri · Map © OpenStreetMap';
+  const photo=drawn?null:source(), box=cv.parentElement;
+  credit.textContent=photo?photo.credit:'Map © OpenStreetMap';
+  // MapTiler's free plan asks for its logo on the map
+  let logo=box.querySelector('.maplogo');
+  if(photo?.maptiler&&!logo){logo=new Image();logo.src=LOGO;logo.alt='MapTiler';logo.className='maplogo';box.append(logo);}
+  if(logo)logo.hidden=!photo?.maptiler;
   // The drawn map also goes under the photo, so there is still a map without signal
   if(d?.line)drawHole(g,d,screen,scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),W,H,turn);
   if(!drawn){
-    const photo=source(()=>again?.());
     const z=Math.max(14,Math.min(photo.max,Math.round(Math.log2(scale)))), size=256/2**z;
     const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
     const range=i=>{const v=corners.map(p=>p[i]);return [Math.floor(Math.min(...v)/size),Math.floor(Math.max(...v)/size)];};
     const [x0,x1]=range(0),[y0,y1]=range(1);
-    if(photo.google){
-      const deg=([x,y])=>({lon:x/256*360-180,lat:Math.atan(Math.sinh(Math.PI*(1-2*y/256)))*180/Math.PI});
-      const p=corners.map(deg), lat=p.map(a=>a.lat), lon=p.map(a=>a.lon);
-      credit.textContent=googleCredit(z,{north:Math.max(...lat),south:Math.min(...lat),east:Math.max(...lon),west:Math.min(...lon)},()=>again?.());
-    }
     g.setTransform(c,s,-s,c,ax,ay);
     // A little brighter and richer, so the fairways stand out in sunlight
     g.filter='saturate(1.15) contrast(1.05) brightness(1.08)';
