@@ -1,8 +1,9 @@
 // Downloads the hole maps for our courses into docs/courses.json. Run: node tools/get-courses.mjs
 import {writeFileSync} from 'node:fs';
 import {addTrees} from './trees.mjs';
-const BOX='-30.05,30.85,-29.70,31.15';
-const WANT={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i};
+const BOX='-30.15,30.80,-29.70,31.15';
+const WANT={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i,
+  'Windsor Park Golf Course':/windsor/i,'Amanzimtoti Country Club':/amanzimtoti/i};
 async function ask(query){
   for(let go=1;;go++){
     const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',

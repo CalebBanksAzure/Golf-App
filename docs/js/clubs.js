@@ -6,6 +6,7 @@ export const CLUBS=[...DURBAN,...NORTH_COAST,...ELSEWHERE];
 export const NINE_HOLES=['Maidstone Golf Club'];
 // Par for holes 1 to 18, men's card, from online scorecards. Courses not listed here have no confirmed pars
 export const PARS={
+  'Amanzimtoti Country Club':'544344354544443435',
   'Bluff National Park Golf Club':'534444534443445354',
   'Camelot Country Club':'434344454435344444',
   'Cotswold Downs':'544434345444534345',
@@ -14,7 +15,8 @@ export const PARS={
   'Kloof Country Club':'434353544434444453',
   'Mount Edgecombe - The Lakes':'453444354443445435',
   'Mount Edgecombe - The Woods':'443434453435453444',
-  'Royal Durban Golf Club':'434453444543534445'};
+  'Royal Durban Golf Club':'434453444543534445',
+  'Windsor Park Golf Course':'454344534435435444'};
 // Nine greens played twice from different tees for 18 holes
 export const TWICE=['Camelot Country Club'];
 // Other names and spellings people search for
