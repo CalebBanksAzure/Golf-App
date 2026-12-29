@@ -1,7 +1,7 @@
 // Asks OpenStreetMap what is mapped at our courses. Run: node tools/check-courses.mjs
 const BOX='-30.05,30.85,-29.70,31.15';
 const WANT={'Beachwood':/beachwood/i,'Royal Durban':/royal durban/i,'Bluff':/bluff/i};
-const query=`[out:json][timeout:60];(wr["leisure"="golf_course"](${BOX});nwr["golf"~"^(hole|green|tee|pin)$"](${BOX}););out tags bb center;`;
+const query=`[out:json][timeout:60];(wr["leisure"="golf_course"](${BOX});nwr["golf"~"^(hole|green|tee|pin)$"](${BOX}););out body bb;`;
 
 const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',
   headers:{'User-Agent':'golf-guide-course-check','Content-Type':'application/x-www-form-urlencoded'},
@@ -12,6 +12,9 @@ const courses=all.filter(e=>e.tags?.leisure==='golf_course'&&e.bounds);
 const parts=all.filter(e=>e.tags?.golf);
 const at=e=>e.center||(e.bounds?{lat:(e.bounds.minlat+e.bounds.maxlat)/2,lon:(e.bounds.minlon+e.bounds.maxlon)/2}:e);
 const inside=(p,b)=>p.lat>=b.minlat&&p.lat<=b.maxlat&&p.lon>=b.minlon&&p.lon<=b.maxlon;
+
+console.log(`Found ${courses.length} golf courses and ${parts.length} holes, greens, tees and pins around Durban.`);
+console.log('Courses: '+(courses.map(c=>c.tags.name||'(no name)').join(', ')||'none'));
 
 for(const [label,match] of Object.entries(WANT)){
   const found=courses.filter(c=>match.test(c.tags.name||''));
