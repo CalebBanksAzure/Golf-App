@@ -1,25 +1,61 @@
-diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 17e9b4b..bd4635e 100644
---- a/docs/css/styles.css
-+++ b/docs/css/styles.css
-@@ -124,3 +124,10 @@ select option{background:#0d1a13}
- summary{min-height:32px;cursor:pointer;text-align:center}
- details .trio{margin-top:10px}
- button:disabled{opacity:.45;cursor:default}
-+
-+/* Course picker: live blur makes phones redraw on every scroll step, so this screen goes without it */
-+.stack button,.stack input,.stack .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
-+#list{background:#0a1a12}
-+.options{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-+.options button{transition:none;touch-action:pan-y}
-+.options button:active{transform:none;box-shadow:none;background:rgba(126,232,74,.16)}
+diff --git a/docs/js/clubs.js b/docs/js/clubs.js
+index 07739b8..ac2e56d 100644
+--- a/docs/js/clubs.js
++++ b/docs/js/clubs.js
+@@ -1,2 +1,8 @@
+-// South African golf clubs offered in the course list. Names only: par and green points are set in Setup
+-export const CLUBS=['Arabella Golf Club','Bloemfontein Golf Club','Cotswold Downs','Durban Country Club','Fancourt','George Golf Club','Glendower Golf Club','Humewood Golf Club','Kloof Country Club','Leopard Creek','Maritzburg Golf Club','Mount Edgecombe Country Club','Mowbray Golf Club','Pearl Valley','Pinnacle Point','Pretoria Country Club','Royal Cape Golf Club','Royal Durban Golf Club','Royal Johannesburg & Kensington','San Lameer','Selborne Golf Estate','Simbithi Country Club','Steenberg Golf Club','Umhlali Country Club','Victoria Country Club','Westlake Golf Club','Wild Coast Sun Country Club','Zimbali Country Club'];
++// Golf courses offered in the course list. Names only: par and green points are set in Setup
++const DURBAN=['Amanzimtoti Country Club','Athlone Golf Club','Bluff National Park Golf Club','Camelot Country Club','Cato Ridge Country Club','Chatsworth Golf Club','Cotswold Downs','Durban Country Club','Durban Country Club - Beachwood','Kloof Country Club','Maidstone Golf Club','Mount Edgecombe - The Lakes','Mount Edgecombe - The Woods','Papwa Sewgolum (Durban Golf Club)','Royal Durban Golf Club','Umbogintwini Golf Club','Windsor Park Golf Course'];
++const NORTH_COAST=['Prince\'s Grant Golf Estate','Simbithi Country Club','Umhlali Country Club','Zimbali Country Club','Zimbali Lakes Golf Resort'];
++const ELSEWHERE=['Arabella Golf Club','Bloemfontein Golf Club','Fancourt','George Golf Club','Glendower Golf Club','Humewood Golf Club','Leopard Creek','Maritzburg Golf Club','Mowbray Golf Club','Pearl Valley','Pinnacle Point','Pretoria Country Club','Royal Cape Golf Club','Royal Johannesburg & Kensington','San Lameer','Selborne Golf Estate','Steenberg Golf Club','Victoria Country Club','Westlake Golf Club','Wild Coast Sun Country Club'];
++export const CLUBS=[...DURBAN,...NORTH_COAST,...ELSEWHERE];
++export const NINE_HOLES=['Camelot Country Club','Maidstone Golf Club'];
++// Other names and spellings people search for
++export const ALIASES={'Durban Country Club - Beachwood':'beechwood','Papwa Sewgolum (Durban Golf Club)':'reservoir hills','Royal Durban Golf Club':'durban royal greyville'};
+diff --git a/docs/js/main.js b/docs/js/main.js
+index 0ccc727..8f0bb90 100644
+--- a/docs/js/main.js
++++ b/docs/js/main.js
+@@ -24,7 +24,7 @@ app.addEventListener('click',e=>{
+     drop:()=>{const l=$('#list');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,saveTee,clearTee,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
+ });
+ app.addEventListener('input',e=>{if(e.target.id!=='find')return;const q=e.target.value.toLowerCase();
+-  for(const b of document.querySelectorAll('[data-o]'))b.hidden=!b.dataset.o.toLowerCase().includes(q);});
++  for(const b of document.querySelectorAll('[data-o]'))b.hidden=!`${b.dataset.o} ${b.dataset.alias}`.toLowerCase().includes(q);});
+ 
+ watchTees(go);
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+diff --git a/docs/js/views/match.js b/docs/js/views/match.js
+index cd6e59b..3c7e3cd 100644
+--- a/docs/js/views/match.js
++++ b/docs/js/views/match.js
+@@ -1,15 +1,15 @@
+ import {S,ui} from '../state.js';
+ import {esc} from './shared.js';
+-import {CLUBS} from '../clubs.js';
++import {CLUBS,NINE_HOLES,ALIASES} from '../clubs.js';
+ 
+ const num=(id,label,v)=>`<label class="field"><span>${label}</span><input id="${id}" type="number" inputmode="numeric" min="1" max="36" value="${v}"></label>`;
+ export function matchView(){
+   const names=[...new Set([...S.courses.map(c=>c.name),...CLUBS])];
+-  const c=S.courses.find(c=>c.name===ui.pick), n=c?c.count||c.holes.length:18;
++  const c=S.courses.find(c=>c.name===ui.pick), n=c?c.count||c.holes.length:NINE_HOLES.includes(ui.pick)?9:18;
+   return `<div class="centre stack"><h2>Start Round</h2>
+     <button class="go select" data-a="drop" aria-expanded="false"><span>${ui.pick?esc(ui.pick):'Select course'}</span><span aria-hidden="true">▾</span></button>
+     <section id="list" class="card glass" hidden><input id="find" type="search" placeholder="Search courses" aria-label="Search courses" autocomplete="off">
+-      <div class="options">${names.map(x=>`<button data-o="${esc(x)}">${esc(x)}</button>`).join('')}</div></section>
++      <div class="options">${names.map(x=>`<button data-o="${esc(x)}" data-alias="${ALIASES[x]||''}">${esc(x)}</button>`).join('')}</div></section>
+     ${ui.pick?`<details class="card glass"><summary>Holes (change if not a full round)</summary><div class="trio">${num('count','Holes on course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div></details>`:''}
+     <button class="go primary" data-a="start" ${ui.pick?'':'disabled'}>Start match</button>
+     <button class="go" data-a="cancel">Back</button></div>`;
 diff --git a/docs/sw.js b/docs/sw.js
-index 9fe67bf..0fa9cb6 100644
+index 0fa9cb6..db47a26 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v9',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
-+const C='golf-v10',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
+-const C='golf-v10',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
++const C='golf-v11',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline

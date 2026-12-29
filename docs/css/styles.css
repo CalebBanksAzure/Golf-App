@@ -124,3 +124,10 @@ select option{background:#0d1a13}
 summary{min-height:32px;cursor:pointer;text-align:center}
 details .trio{margin-top:10px}
 button:disabled{opacity:.45;cursor:default}
+
+/* Course picker: live blur makes phones redraw on every scroll step, so this screen goes without it */
+.stack button,.stack input,.stack .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
+#list{background:#0a1a12}
+.options{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.options button{transition:none;touch-action:pan-y}
+.options button:active{transform:none;box-shadow:none;background:rgba(126,232,74,.16)}
