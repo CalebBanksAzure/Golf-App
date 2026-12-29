@@ -10,9 +10,17 @@ import {statsView,coursesView,profileView,teeView,addView,editView} from './view
 
 const views={play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,tee:teeView,add:addView,edit:editView};
 const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
+// Only the middle area scrolls. The bottom bar sits outside it, so it never moves
+let shown='';
+function paint(head,body,foot){
+  const app=$('#app'), top=app.querySelector('.screen')?.scrollTop||0;
+  app.innerHTML=`${head}<div class="screen" data-view="${ui.view}">${body}</div>${foot}`;
+  // A redraw of the same screen stays where it was
+  if(shown===ui.view)app.querySelector('.screen').scrollTop=top;
+  shown=ui.view;
+}
 export function render(){
-  const app=$('#app');
-  if(ui.view==='match'){app.innerHTML=back+matchView();return;}
+  if(ui.view==='match'){paint(back,matchView(),'');return;}
   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
-  app.innerHTML=(ui.view==='home'?'':back)+views[ui.view]()+nav(); live();
+  paint(ui.view==='home'?'':back,views[ui.view](),nav()); live();
 }

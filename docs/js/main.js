@@ -50,7 +50,7 @@ app.addEventListener('pointerdown',e=>{
   timer=setTimeout(()=>{ui.held=+r.dataset.r;navigator.vibrate?.(10);render();},500);
 });
 app.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)stop();});
-for(const n of ['pointerup','pointercancel','scroll'])addEventListener(n,stop,{passive:true});
+for(const n of ['pointerup','pointercancel','scroll'])addEventListener(n,stop,{passive:true,capture:true});
 app.addEventListener('contextmenu',e=>{if(e.target.closest('[data-r]'))e.preventDefault();});
 
 watchTees(go);
