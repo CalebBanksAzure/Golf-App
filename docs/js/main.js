@@ -24,7 +24,7 @@ app.addEventListener('click',e=>{
     drop:()=>{const l=$('#list');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,saveTee,clearTee,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
 });
 app.addEventListener('input',e=>{if(e.target.id!=='find')return;const q=e.target.value.toLowerCase();
-  for(const b of document.querySelectorAll('[data-o]'))b.hidden=!b.dataset.o.toLowerCase().includes(q);});
+  for(const b of document.querySelectorAll('[data-o]'))b.hidden=!`${b.dataset.o} ${b.dataset.alias}`.toLowerCase().includes(q);});
 
 watchTees(go);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
