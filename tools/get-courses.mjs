@@ -1,6 +1,8 @@
 // Downloads the hole maps for our courses into docs/courses.json. Run: node tools/get-courses.mjs
 import {writeFileSync} from 'node:fs';
 import {addTrees} from './trees.mjs';
+import {LENGTHS} from '../docs/js/clubs.js';
+import {fits,lineLength} from '../docs/js/geo.js';
 const BOX='-30.15,30.80,-29.70,31.15';
 const WANT={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i,
   'Windsor Park Golf Course':/windsor/i,'Amanzimtoti Country Club':/amanzimtoti/i};
@@ -41,42 +43,51 @@ const greens=all.filter(e=>e.tags?.golf==='green'&&e.geometry);
 const out={};
 for(const [name,match] of Object.entries(WANT)){
   const c=all.find(e=>e.tags?.leisure==='golf_course'&&e.bounds&&match.test(e.tags.name||''));
-  const holes=[];
-  for(const h of c?all.filter(e=>e.tags?.golf==='hole'&&e.geometry&&inside(e.geometry[0],c.bounds)):[]){
+  const holes=[], card=LENGTHS[name];
+  // A club can also have a short course using the same hole numbers, so the closest to the scorecard goes first
+  const line=h=>h.geometry.map(p=>[p.lat,p.lon]);
+  const miss=h=>card?Math.abs(lineLength(line(h))-card[h.tags.ref-1]):0;
+  const ways=c?all.filter(e=>e.tags?.golf==='hole'&&e.geometry&&inside(e.geometry[0],c.bounds)&&e.tags.ref>=1&&e.tags.ref<=18):[];
+  for(const h of ways.sort((a,b)=>miss(a)-miss(b))){
     const i=+h.tags.ref-1, end=h.geometry.at(-1);
-    if(!(i>=0&&i<18)||holes[i])continue;
+    if(!Number.isInteger(i)||holes[i]||!fits(line(h),card?.[i]))continue;
     const g=greens.map(g=>({g,d:gap(centre(g.geometry),end)})).sort((a,b)=>a.d-b.d)[0];
     const near=g&&g.d<60?g.g.geometry:null;
     holes[i]={par:+h.tags.par||null,tee:point(h.geometry[0]),middle:near?centre(near):point(end),green:near?near.map(p=>[p.lat,p.lon]):null,
-      line:h.geometry.map(p=>[p.lat,p.lon]),fairway:[],bunker:[],teebox:[],water:[],stream:[],wood:[],trees:[]};
+      line:line(h),fairway:[],bunker:[],teebox:[],water:[],stream:[],wood:[],trees:[]};
   }
-  const count=holes.filter(Boolean).length;
-  if(count===18){
+  const real=holes.filter(Boolean), count=real.length;
+  // With scorecard lengths to check against, a course with some holes unmapped is still worth saving
+  const keep=count===18||(!!card&&count>=9);
+  if(keep){
     // Fairways, bunkers and tee boxes belong to whichever hole they sit closest to
     for(const e of all){
       const kind={fairway:'fairway',bunker:'bunker',tee:'teebox'}[e.tags?.golf];
       if(kind)for(const o of outlines(e)){
-        const d=holes.map(h=>o.reduce((a,p)=>a+off(p,h.line),0)/o.length), i=d.indexOf(Math.min(...d));
-        if(d[i]<60)holes[i][kind].push(o);
+        const d=real.map(h=>o.reduce((a,p)=>a+off(p,h.line),0)/o.length), i=d.indexOf(Math.min(...d));
+        if(d[i]<60)real[i][kind].push(o);
       }
     }
     // Water and trees can be shared between holes
     for(const e of [...all,...land]){
       const t=e.tags||{};
-      if(t.natural==='tree'){const p=[+e.lat.toFixed(6),+e.lon.toFixed(6)];for(const h of holes)if(off(p,h.line)<60)h.trees.push(p);continue;}
+      if(t.natural==='tree'){const p=[+e.lat.toFixed(6),+e.lon.toFixed(6)];for(const h of real)if(off(p,h.line)<60)h.trees.push(p);continue;}
       const kind=t.natural==='water'||/water_hazard/.test(t.golf||'')?'water':t.waterway?'stream':t.natural==='wood'||t.landuse==='forest'?'wood':null;
-      if(kind)for(const o of outlines(e))for(const h of holes)if(o.some(p=>off(p,h.line)<80))h[kind].push(o);
+      if(kind)for(const o of outlines(e))for(const h of real)if(o.some(p=>off(p,h.line)<80))h[kind].push(o);
     }
   }
-  const n=k=>holes.filter(h=>h?.[k]?.length).length;
-  console.log(`${name}: ${count} holes, ${holes.filter(h=>h?.green).length} green outlines`);
-  console.log(`  holes with: fairway ${n('fairway')}, bunkers ${n('bunker')}, tee boxes ${n('teebox')}, water ${holes.filter(h=>h?.water?.length||h?.stream?.length).length}, trees ${holes.filter(h=>h?.wood?.length||h?.trees?.length).length}`);
-  if(count===18){
+  const n=k=>real.filter(h=>h[k].length).length;
+  console.log(`${name}: ${count} holes, ${real.filter(h=>h.green).length} green outlines`);
+  console.log(`  holes with: fairway ${n('fairway')}, bunkers ${n('bunker')}, tee boxes ${n('teebox')}, water ${real.filter(h=>h.water.length||h.stream.length).length}, trees ${real.filter(h=>h.wood.length||h.trees.length).length}`);
+  if(keep){
     console.log('  Reading the satellite pictures for trees, this takes a minute...');
-    const missed=await addTrees(holes,off);
-    console.log(`  tree patches found: ${holes.reduce((a,h)=>a+h.canopy.length,0)}${missed?` (${missed} spots had no picture)`:''}`);
+    const missed=await addTrees(real,off);
+    console.log(`  tree patches found: ${real.reduce((a,h)=>a+h.canopy.length,0)}${missed?` (${missed} spots had no picture)`:''}`);
   }
-  if(count===18)out[name]=holes; else console.log('  Not saved, it needs all 18 holes');
+  if(!keep){console.log('  Not saved, it needs all 18 holes');continue;}
+  out[name]=Array.from({length:18},(_,i)=>holes[i]||null);
+  const gaps=out[name].flatMap((h,i)=>h?[]:i+1);
+  if(gaps.length)console.log(`  No map that matches the scorecard for holes ${gaps.join(' ')}. Set those up in the app`);
 }
 if(!Object.keys(out).length){console.log('Nothing saved.');process.exit(1);}
 writeFileSync(new URL('../docs/courses.json',import.meta.url),JSON.stringify(out));

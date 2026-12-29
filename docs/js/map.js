@@ -1,27 +1,39 @@
 // Aerial or drawn view of the current hole, turned so the green is always at the top
-import {metres} from './geo.js';
+import {metres,world,fromWorld} from './geo.js';
 import {drawHole,flag} from './art.js';
 import {source,photoFailed,hasMapTiler,LOGO} from './imagery.js';
 const tiles=new Map();
 // Opens on MapTiler's photo when there is a key, otherwise on the drawn map. ◐ switches until reopened
 let style=hasMapTiler?'photo':'drawn';
 let again=null;
-// How far the person has zoomed and dragged. Starts again on each new hole
-const view={hole:'',zoom:1,x:0,y:0};
+// Turns screen positions into places and back, as of the last drawing
+let onScreen=null;
+// How far the person has zoomed and dragged, and their lay-up point. Starts again on each new hole
+const view={hole:'',zoom:1,x:0,y:0,layup:null};
 function zoomAt(cv,k,cx,cy){
   const zoom=Math.max(.6,Math.min(6,view.zoom*k)), by=zoom/view.zoom, ax=cv.width/2+view.x, ay=cv.height*.38+view.y;
   view.x=cx+(ax-cx)*by-cv.width/2;view.y=cy+(ay-cy)*by-cv.height*.38;view.zoom=zoom;
 }
-// Pinch or use the buttons to zoom, drag with one finger to look around
+// A tap puts the lay-up point there. Tapping the point again takes it away
+function aim([x,y],ratio){
+  if(!onScreen)return;
+  const old=view.layup&&onScreen.screen(view.layup);
+  view.layup=old&&Math.hypot(x-old[0],y-old[1])<28*ratio?null:onScreen.place(x,y);
+}
+// Tap for a lay-up point, pinch or use the buttons to zoom, drag with one finger to look around
 function controls(cv){
   const down=new Map(), ratio=()=>cv.width/cv.clientWidth;
   const at=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*ratio(),(e.clientY-r.top)*ratio()];};
-  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down.set(e.pointerId,at(e));};
-  cv.onpointerup=cv.onpointercancel=e=>down.delete(e.pointerId);
+  // Where the finger landed, for as long as it can still count as a tap
+  let tap=null;
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down.set(e.pointerId,at(e));tap=down.size===1?at(e):null;};
+  cv.onpointerup=e=>{down.delete(e.pointerId);if(tap){tap=null;aim(at(e),ratio());again();}};
+  cv.onpointercancel=e=>{down.delete(e.pointerId);tap=null;};
   cv.onpointermove=e=>{
     const old=down.get(e.pointerId);if(!old)return;
     const now=at(e), other=[...down].find(([id])=>id!==e.pointerId)?.[1];
     down.set(e.pointerId,now);
+    if(tap&&Math.hypot(now[0]-tap[0],now[1]-tap[1])>10*ratio())tap=null;
     if(other){
       const was=Math.hypot(old[0]-other[0],old[1]-other[1]), is=Math.hypot(now[0]-other[0],now[1]-other[1]);
       if(was&&is)zoomAt(cv,is/was,(now[0]+other[0])/2,(now[1]+other[1])/2);
@@ -36,7 +48,6 @@ function controls(cv){
     again();
   };
 }
-const world=p=>{const s=Math.sin(p.lat*Math.PI/180);return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};};
 function tile(url){
   let img=tiles.get(url);
   if(!img){
@@ -55,11 +66,11 @@ export function drawMap(cv,h,fix,d){
   const dpr=Math.min(devicePixelRatio||1,2), W=Math.round(cv.clientWidth*dpr), H=Math.round(cv.clientHeight*dpr);
   if(!W||!H||!h.tee||!h.middle)return;
   const name=`${h.middle?.lat},${h.middle?.lon}`;
-  if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;}
+  if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;view.layup=null;}
   // Only follow the player while they are on this hole
   const on=fix&&metres(fix,h.middle)<metres(h.tee,h.middle)+120;
   const from=on?fix:h.tee;
-  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,style,!!d?.line].join();
+  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line].join();
   if(cv.dataset.key===key)return;
   cv.dataset.key=key;cv.width=W;cv.height=H;
   const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
@@ -69,6 +80,8 @@ export function drawMap(cv,h,fix,d){
   const turn=-Math.PI/2-Math.atan2(m.y-f.y,m.x-f.x), c=Math.cos(turn), s=Math.sin(turn);
   const ax=W/2+view.x, ay=H*.38+view.y;
   const screen=p=>{const q=world(p),x=(q.x-m.x)*scale,y=(q.y-m.y)*scale;return [ax+x*c-y*s,ay+x*s+y*c];};
+  const place=(x,y)=>{const dx=x-ax,dy=y-ay;return fromWorld({x:m.x+(dx*c+dy*s)/scale,y:m.y+(dy*c-dx*s)/scale});};
+  onScreen={screen,place};
   // Course files made before the drawn map have no shapes, so they stay on satellite
   const drawn=style==='drawn'&&!!d?.line;
   const credit=cv.parentElement.querySelector('.credit');
@@ -96,8 +109,23 @@ export function drawMap(cv,h,fix,d){
   g.setTransform(1,0,0,1,0,0);g.filter='none';g.lineWidth=2*dpr;g.strokeStyle='#fff';
   const path=pts=>{g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...screen(p)));g.stroke();};
   if(h.green&&!drawn)path(h.green.map(([lat,lon])=>({lat,lon})));
-  path([from,h.middle]);
+  const layup=view.layup;
+  path(layup?[from,layup,h.middle]:[from,h.middle]);
   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
   flag(g,...screen(h.middle),dpr);
   dot(from,7,on?'#2f8cff':'#fff');
+  if(!layup)return;
+  dot(layup,8,'#ffd100');
+  g.font=`700 ${14*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+  // The distance for each part of the shot, written halfway along its line
+  const label=(a,b,back,ink)=>{
+    const [x1,y1]=screen(a),[x2,y2]=screen(b),text=`${Math.round(metres(a,b))} m`;
+    const w=g.measureText(text).width+16*dpr,t=24*dpr;
+    // On a very short part it sits beside the line, so the points stay visible
+    const x=(x1+x2)/2+(Math.hypot(x2-x1,y2-y1)<50*dpr?w/2+12*dpr:0),y=(y1+y2)/2;
+    g.beginPath();g.rect(x-w/2,y-t/2,w,t);g.fillStyle=back;g.fill();g.stroke();
+    g.fillStyle=ink;g.fillText(text,x,y);
+  };
+  label(from,layup,'#ffd100','#000');
+  label(layup,h.middle,'rgba(3,13,11,.85)','#fff');
 }

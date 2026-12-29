@@ -24,3 +24,15 @@ export function parseCoords(text){
   if(!m||Math.abs(m[1])>90||Math.abs(m[2])>180)return null;
   return {lat:+m[1],lon:+m[2]};
 }
+
+// Length of a hole along the line it is played
+export const lineLength=line=>line.slice(1).reduce((a,[lat,lon],i)=>a+metres({lat:line[i][0],lon:line[i][1]},{lat,lon}),0);
+// Is a downloaded hole about as long as the scorecard says? Courses with no lengths listed always pass
+export const fits=(line,length)=>!length||(lineLength(line)>length*.7&&lineLength(line)<length*1.3);
+
+// Positions to map picture coordinates, and back again
+export function world(p){
+  const s=Math.sin(p.lat*Math.PI/180);
+  return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};
+}
+export const fromWorld=({x,y})=>({lat:Math.atan(Math.sinh(Math.PI*(1-2*y/256)))*180/Math.PI,lon:x/256*360-180});

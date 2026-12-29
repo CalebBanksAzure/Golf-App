@@ -21,3 +21,6 @@ export const PARS={
 export const TWICE=['Camelot Country Club'];
 // Other names and spellings people search for
 export const ALIASES={'Durban Country Club - Beachwood':'beechwood','Papwa Sewgolum (Durban Golf Club)':'reservoir hills','Royal Durban Golf Club':'durban royal greyville'};
+// Scorecard length in metres of holes 1 to 18, to catch a downloaded map of the wrong hole.
+// Windsor Park also has a short mashie course with its own holes 1 to 9
+export const LENGTHS={'Windsor Park Golf Course':[353,427,410,206,319,385,442,133,309,344,147,405,313,180,441,316,338,311]};
