@@ -131,3 +131,10 @@ button:disabled{opacity:.45;cursor:default}
 .options{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .options button{transition:none;touch-action:pan-y}
 .options button:active{transform:none;box-shadow:none;background:rgba(126,232,74,.16)}
+
+/* Favourite star: its own button, set apart from the course name */
+.opt{display:flex;flex:none;align-items:center;gap:14px;border-bottom:1px solid rgba(255,255,255,.12)}
+.options .opt button{border:0}
+.opt [data-o]{flex:1}
+.options .star{width:48px;text-align:center;padding:0;font-size:26px;color:var(--soft);border-radius:12px}
+.options .star[aria-pressed="true"]{color:#ffd54a}
