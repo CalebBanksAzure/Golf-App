@@ -4,14 +4,22 @@ import {gps,startGps,live,mark,watchTees} from './gps.js';
 import {render} from './render.js';
 import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,saveTee,clearTee,addCourse} from './actions.js';
 
+// Lets iPhones show the pressed state the moment a finger lands
+document.addEventListener('touchstart',()=>{},{passive:true});
 const app=$('#app');
 // Update the list in place, so it stays open with the same search and scroll position
 function favourite(star){
   const name=star.dataset.f, on=!S.favs.includes(name), list=$('.options'), top=list.scrollTop;
   S.favs=on?[...S.favs,name]:S.favs.filter(n=>n!==name); save();
-  star.textContent=on?'★':'☆'; star.setAttribute('aria-pressed',on);
-  list.append(...[...list.children].sort((a,b)=>byFav(a.firstElementChild.dataset.o,b.firstElementChild.dataset.o)));
+  navigator.vibrate?.(10); star.setAttribute('aria-pressed',on);
+  const rows=[...list.children], before=new Map(rows.map(r=>[r,r.offsetTop]));
+  list.append(...[...rows].sort((a,b)=>byFav(a.firstElementChild.dataset.o,b.firstElementChild.dataset.o)));
   list.scrollTop=top;
+  // Glide each row from its old place to its new one
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const r of rows){
+    const d=before.get(r)-r.offsetTop;
+    if(d)r.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.22,1,.36,1)'});
+  }
 }
 // Keep the screen on and restart GPS when returning to the app
 let lock=null;

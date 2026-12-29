@@ -1,83 +1,189 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 5fb3ad3..8d63258 100644
+index 8d63258..46acfb1 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -138,3 +138,24 @@ button:disabled{opacity:.45;cursor:default}
- .opt [data-o]{flex:1}
- .options .star{width:48px;text-align:center;padding:0;font-size:26px;color:var(--soft);border-radius:12px}
- .options .star[aria-pressed="true"]{color:#ffd54a}
-+
-+/* Embossed stars */
-+.options .star{display:grid;place-items:center;height:52px}
-+.star svg{width:34px;height:34px;overflow:visible;filter:drop-shadow(0 2px 1px rgba(0,0,0,.75))}
-+.star .gold{opacity:0;transition:opacity .2s}
-+.star .edge{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.38);stroke-width:1.3;stroke-linejoin:round}
-+.star[aria-pressed="true"] .gold{opacity:1}
-+.star[aria-pressed="true"] .edge{fill:none;stroke:#ffe9a3;stroke-width:.7}
-+.star[aria-pressed="true"] svg{animation:pop .45s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 2px 1px rgba(0,0,0,.75)) drop-shadow(0 0 7px rgba(255,196,40,.45))}
-+.star:active svg{transform:scale(.85)}
-+@keyframes pop{0%{transform:scale(.6) rotate(-25deg)}55%{transform:scale(1.25) rotate(4deg)}100%{transform:none}}
-+
-+/* Picker motion */
-+.opt button{touch-action:manipulation}
-+.options .opt [data-o]{border-radius:12px;transition:background-color .25s}
-+.options .opt [data-o]:active{transition:none}
-+#list:not([hidden]){animation:unfold .26s cubic-bezier(.22,1,.36,1)}
-+.select span:last-child{transition:transform .26s cubic-bezier(.22,1,.36,1)}
-+.select[aria-expanded="true"] span:last-child{transform:rotate(180deg)}
-+@keyframes unfold{from{opacity:0;transform:translateY(-10px) scale(.98)}}
-+@media (prefers-reduced-motion:reduce){.star svg,#list:not([hidden]){animation:none!important}.select span:last-child{transition:none}}
+@@ -117,10 +117,6 @@ button:active{transform:scale(.97);box-shadow:inset 0 2px 10px rgba(0,0,0,.4)}
+ .nav button[aria-current]{background:rgba(126,232,74,.16);border-radius:20px;box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
+ select option{background:#0d1a13}
+ .select{display:flex;justify-content:space-between;align-items:center;padding:12px 22px}
+-.options{max-height:40vh;overflow-y:auto;display:flex;flex-direction:column;margin-top:8px}
+-.options button{flex:none;min-height:48px;border:0;border-bottom:1px solid rgba(255,255,255,.12);border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-align:left;font-weight:500}
+-[hidden]{display:none!important}
+-#find{width:100%}
+ summary{min-height:32px;cursor:pointer;text-align:center}
+ details .trio{margin-top:10px}
+ button:disabled{opacity:.45;cursor:default}
+@@ -128,34 +124,18 @@ button:disabled{opacity:.45;cursor:default}
+ /* Course picker: live blur makes phones redraw on every scroll step, so this screen goes without it */
+ .stack button,.stack input,.stack .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
+ #list{background:#0a1a12}
+-.options{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+-.options button{transition:none;touch-action:pan-y}
+-.options button:active{transform:none;box-shadow:none;background:rgba(126,232,74,.16)}
+ 
+-/* Favourite star: its own button, set apart from the course name */
+-.opt{display:flex;flex:none;align-items:center;gap:14px;border-bottom:1px solid rgba(255,255,255,.12)}
+-.options .opt button{border:0}
+-.opt [data-o]{flex:1}
+-.options .star{width:48px;text-align:center;padding:0;font-size:26px;color:var(--soft);border-radius:12px}
+-.options .star[aria-pressed="true"]{color:#ffd54a}
+-
+-/* Embossed stars */
+-.options .star{display:grid;place-items:center;height:52px}
+-.star svg{width:34px;height:34px;overflow:visible;filter:drop-shadow(0 2px 1px rgba(0,0,0,.75))}
+-.star .gold{opacity:0;transition:opacity .2s}
+-.star .edge{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.38);stroke-width:1.3;stroke-linejoin:round}
+-.star[aria-pressed="true"] .gold{opacity:1}
+-.star[aria-pressed="true"] .edge{fill:none;stroke:#ffe9a3;stroke-width:.7}
+-.star[aria-pressed="true"] svg{animation:pop .45s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 2px 1px rgba(0,0,0,.75)) drop-shadow(0 0 7px rgba(255,196,40,.45))}
+-.star:active svg{transform:scale(.85)}
+-@keyframes pop{0%{transform:scale(.6) rotate(-25deg)}55%{transform:scale(1.25) rotate(4deg)}100%{transform:none}}
+-
+-/* Picker motion */
+-.opt button{touch-action:manipulation}
+-.options .opt [data-o]{border-radius:12px;transition:background-color .25s}
+-.options .opt [data-o]:active{transition:none}
+-#list:not([hidden]){animation:unfold .26s cubic-bezier(.22,1,.36,1)}
+-.select span:last-child{transition:transform .26s cubic-bezier(.22,1,.36,1)}
+-.select[aria-expanded="true"] span:last-child{transform:rotate(180deg)}
+-@keyframes unfold{from{opacity:0;transform:translateY(-10px) scale(.98)}}
+-@media (prefers-reduced-motion:reduce){.star svg,#list:not([hidden]){animation:none!important}.select span:last-child{transition:none}}
++/* Course search and favourites: no animation, blur or filters, so scrolling stays cheap */
++[hidden],.list:empty{display:none!important}
++#find{width:100%;font-size:20px}
++.list{display:block;max-height:45vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 10px;border-radius:20px;background:#0a1a12;box-shadow:none}
++.opt{display:flex;align-items:center;gap:14px;}
++.opt+.opt{border-top:1px solid rgba(255,255,255,.12)}
++.list button{border:0;border-radius:12px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:none;touch-action:manipulation;font-weight:500}
++.list button:active{transform:none;box-shadow:none;background-color:rgba(126,232,74,.16)}
++.list [data-o]{flex:1;text-align:left;padding:12px 8px}
++.list .star{flex:none;width:52px;height:56px;padding:0;background:url(../star-off.svg) center/34px no-repeat}
++.list .star[aria-pressed="true"]{background-image:url(../star-on.svg)}
++.note{color:var(--soft);font-size:15px;padding:12px}
++.chosen{color:var(--soft);font-size:15px}
++.chosen strong{display:block;color:var(--green);font-size:22px}
 diff --git a/docs/js/main.js b/docs/js/main.js
-index 949f632..e9037ee 100644
+index e9037ee..466a745 100644
 --- a/docs/js/main.js
 +++ b/docs/js/main.js
-@@ -4,14 +4,22 @@ import {gps,startGps,live,mark,watchTees} from './gps.js';
+@@ -1,5 +1,5 @@
+ import {$,S,ui,hole,save} from './state.js';
+-import {byFav} from './views/match.js';
++import {results,favRows} from './views/match.js';
+ import {gps,startGps,live,mark,watchTees} from './gps.js';
  import {render} from './render.js';
  import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,saveTee,clearTee,addCourse} from './actions.js';
- 
-+// Lets iPhones show the pressed state the moment a finger lands
-+document.addEventListener('touchstart',()=>{},{passive:true});
+@@ -7,19 +7,12 @@ import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveNam
+ // Lets iPhones show the pressed state the moment a finger lands
+ document.addEventListener('touchstart',()=>{},{passive:true});
  const app=$('#app');
- // Update the list in place, so it stays open with the same search and scroll position
+-// Update the list in place, so it stays open with the same search and scroll position
++// Change the star where it sits. Nothing moves, so a slip is easy to tap back
  function favourite(star){
-   const name=star.dataset.f, on=!S.favs.includes(name), list=$('.options'), top=list.scrollTop;
+-  const name=star.dataset.f, on=!S.favs.includes(name), list=$('.options'), top=list.scrollTop;
++  const name=star.dataset.f, on=!S.favs.includes(name);
    S.favs=on?[...S.favs,name]:S.favs.filter(n=>n!==name); save();
--  star.textContent=on?'★':'☆'; star.setAttribute('aria-pressed',on);
--  list.append(...[...list.children].sort((a,b)=>byFav(a.firstElementChild.dataset.o,b.firstElementChild.dataset.o)));
-+  navigator.vibrate?.(10); star.setAttribute('aria-pressed',on);
-+  const rows=[...list.children], before=new Map(rows.map(r=>[r,r.offsetTop]));
-+  list.append(...[...rows].sort((a,b)=>byFav(a.firstElementChild.dataset.o,b.firstElementChild.dataset.o)));
-   list.scrollTop=top;
-+  // Glide each row from its old place to its new one
-+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const r of rows){
-+    const d=before.get(r)-r.offsetTop;
-+    if(d)r.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.22,1,.36,1)'});
-+  }
+-  navigator.vibrate?.(10); star.setAttribute('aria-pressed',on);
+-  const rows=[...list.children], before=new Map(rows.map(r=>[r,r.offsetTop]));
+-  list.append(...[...rows].sort((a,b)=>byFav(a.firstElementChild.dataset.o,b.firstElementChild.dataset.o)));
+-  list.scrollTop=top;
+-  // Glide each row from its old place to its new one
+-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const r of rows){
+-    const d=before.get(r)-r.offsetTop;
+-    if(d)r.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.22,1,.36,1)'});
+-  }
++  for(const b of document.querySelectorAll('[data-f]'))if(b.dataset.f===name)b.setAttribute('aria-pressed',on);
++  if(!star.closest('#favs'))$('#favs').innerHTML=favRows();
  }
  // Keep the screen on and restart GPS when returning to the app
  let lock=null;
+@@ -39,10 +32,9 @@ app.addEventListener('click',e=>{
+   else if(d.h){ui.view='play';go(+d.h);}
+   else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
+     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
+-    drop:()=>{const l=$('#list');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,saveTee,clearTee,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
++    drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,saveTee,clearTee,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
+ });
+-app.addEventListener('input',e=>{if(e.target.id!=='find')return;const q=e.target.value.toLowerCase();
+-  for(const b of document.querySelectorAll('[data-o]'))b.parentElement.hidden=!`${b.dataset.o} ${b.dataset.alias}`.toLowerCase().includes(q);});
++app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
+ 
+ watchTees(go);
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 diff --git a/docs/js/views/match.js b/docs/js/views/match.js
-index ae4b5ae..5707b45 100644
+index 5707b45..593fb22 100644
 --- a/docs/js/views/match.js
 +++ b/docs/js/views/match.js
-@@ -5,7 +5,9 @@ import {CLUBS,NINE_HOLES,ALIASES} from '../clubs.js';
+@@ -5,17 +5,27 @@ import {CLUBS,NINE_HOLES,ALIASES} from '../clubs.js';
  const num=(id,label,v)=>`<label class="field"><span>${label}</span><input id="${id}" type="number" inputmode="numeric" min="1" max="36" value="${v}"></label>`;
  // Favourites first, then everything else, each group A to Z
  export const byFav=(a,b)=>S.favs.includes(b)-S.favs.includes(a)||a.localeCompare(b);
--const row=x=>{const f=S.favs.includes(x);return `<div class="opt"><button data-o="${esc(x)}" data-alias="${ALIASES[x]||''}">${esc(x)}</button><button class="star" data-f="${esc(x)}" aria-pressed="${f}" aria-label="Favourite ${esc(x)}">${f?'★':'☆'}</button></div>`;};
-+// Faceted star: gold when favourite, engraved outline when not
-+const STAR='<svg viewBox="0 0 32 32" aria-hidden="true"><g class="gold"><path fill="#d99a1e" d="M16 17L16.0 2.5L19.7 11.9Z"/><path fill="#fff3b8" d="M16 17L19.7 11.9L29.8 12.5Z"/><path fill="#a86f0c" d="M16 17L29.8 12.5L22.0 18.9Z"/><path fill="#e8b030" d="M16 17L22.0 18.9L24.5 28.7Z"/><path fill="#8a5806" d="M16 17L24.5 28.7L16.0 23.3Z"/><path fill="#c98d17" d="M16 17L16.0 23.3L7.5 28.7Z"/><path fill="#b67d10" d="M16 17L7.5 28.7L10.0 18.9Z"/><path fill="#ffd657" d="M16 17L10.0 18.9L2.2 12.5Z"/><path fill="#e2a826" d="M16 17L2.2 12.5L12.3 11.9Z"/><path fill="#fffbe0" d="M16 17L12.3 11.9L16.0 2.5Z"/></g><path class="edge" d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z"/></svg>';
-+const row=x=>{const f=S.favs.includes(x);return `<div class="opt"><button data-o="${esc(x)}" data-alias="${ALIASES[x]||''}">${esc(x)}</button><button class="star" data-f="${esc(x)}" aria-pressed="${f}" aria-label="Favourite ${esc(x)}">${STAR}</button></div>`;};
+-// Faceted star: gold when favourite, engraved outline when not
+-const STAR='<svg viewBox="0 0 32 32" aria-hidden="true"><g class="gold"><path fill="#d99a1e" d="M16 17L16.0 2.5L19.7 11.9Z"/><path fill="#fff3b8" d="M16 17L19.7 11.9L29.8 12.5Z"/><path fill="#a86f0c" d="M16 17L29.8 12.5L22.0 18.9Z"/><path fill="#e8b030" d="M16 17L22.0 18.9L24.5 28.7Z"/><path fill="#8a5806" d="M16 17L24.5 28.7L16.0 23.3Z"/><path fill="#c98d17" d="M16 17L16.0 23.3L7.5 28.7Z"/><path fill="#b67d10" d="M16 17L7.5 28.7L10.0 18.9Z"/><path fill="#ffd657" d="M16 17L10.0 18.9L2.2 12.5Z"/><path fill="#e2a826" d="M16 17L2.2 12.5L12.3 11.9Z"/><path fill="#fffbe0" d="M16 17L12.3 11.9L16.0 2.5Z"/></g><path class="edge" d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z"/></svg>';
+-const row=x=>{const f=S.favs.includes(x);return `<div class="opt"><button data-o="${esc(x)}" data-alias="${ALIASES[x]||''}">${esc(x)}</button><button class="star" data-f="${esc(x)}" aria-pressed="${f}" aria-label="Favourite ${esc(x)}">${STAR}</button></div>`;};
++const names=()=>[...new Set([...S.courses.map(c=>c.name),...CLUBS])];
++const row=x=>`<div class="opt"><button data-o="${esc(x)}">${esc(x)}</button><button class="star" data-f="${esc(x)}" aria-pressed="${S.favs.includes(x)}" aria-label="Favourite ${esc(x)}"></button></div>`;
++
++// Nothing shows until something is typed
++export function results(q){
++  q=q.trim().toLowerCase(); if(!q)return '';
++  const hits=names().filter(x=>`${x} ${ALIASES[x]||''}`.toLowerCase().includes(q)).sort((a,b)=>a.localeCompare(b));
++  if(!hits.length)return '<p class="note">No course found. Add it under Courses.</p><button data-v="courses">Open Courses</button>';
++  return hits.slice(0,8).map(row).join('')+(hits.length>8?'<p class="note">Keep typing to see more.</p>':'');
++}
++export const favRows=()=>S.favs.length?[...S.favs].sort((a,b)=>a.localeCompare(b)).map(row).join(''):'<p class="note">Tap a star in the search results to add a favourite.</p>';
++
  export function matchView(){
-   const names=[...new Set([...S.courses.map(c=>c.name),...CLUBS])].sort(byFav);
+-  const names=[...new Set([...S.courses.map(c=>c.name),...CLUBS])].sort(byFav);
    const c=S.courses.find(c=>c.name===ui.pick), n=c?c.count||c.holes.length:NINE_HOLES.includes(ui.pick)?9:18;
+-  return `<div class="centre stack"><h2>Start Round</h2>
+-    <button class="go select" data-a="drop" aria-expanded="false"><span>${ui.pick?esc(ui.pick):'Select course'}</span><span aria-hidden="true">▾</span></button>
+-    <section id="list" class="card glass" hidden><input id="find" type="search" placeholder="Search courses" aria-label="Search courses" autocomplete="off">
+-      <div class="options">${names.map(row).join('')}</div></section>
+-    ${ui.pick?`<details class="card glass"><summary>Holes (change if not a full round)</summary><div class="trio">${num('count','Holes on course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div></details>`:''}
++  return `<div class="stack"><h2>Start Round</h2>
++    <input id="find" type="search" placeholder="Search for a course" aria-label="Search for a course" autocomplete="off">
++    <div id="results" class="list glass"></div>
++    <button class="go select" data-a="drop" aria-expanded="false"><span>Favourites</span><span aria-hidden="true">▾</span></button>
++    <div id="favs" class="list glass" hidden>${favRows()}</div>
++    ${ui.pick?`<p class="chosen">Selected<strong>${esc(ui.pick)}</strong></p>
++    <details class="card glass"><summary>Holes (change if not a full round)</summary><div class="trio">${num('count','Holes on course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div></details>`:''}
+     <button class="go primary" data-a="start" ${ui.pick?'':'disabled'}>Start match</button>
+     <button class="go" data-a="cancel">Back</button></div>`;
+ }
+diff --git a/docs/star-off.svg b/docs/star-off.svg
+new file mode 100644
+index 0000000..192e7fb
+--- /dev/null
++++ b/docs/star-off.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 34"><path d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z" fill="#fff" fill-opacity=".04" stroke="#fff" stroke-opacity=".4" stroke-width="1.3" stroke-linejoin="round"/></svg>
+diff --git a/docs/star-on.svg b/docs/star-on.svg
+new file mode 100644
+index 0000000..7f9468e
+--- /dev/null
++++ b/docs/star-on.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 34"><path d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z" transform="translate(0 1.6)" fill="#000" opacity=".55"/><path fill="#d99a1e" d="M16 17L16.0 2.5L19.7 11.9Z"/><path fill="#fff3b8" d="M16 17L19.7 11.9L29.8 12.5Z"/><path fill="#a86f0c" d="M16 17L29.8 12.5L22.0 18.9Z"/><path fill="#e8b030" d="M16 17L22.0 18.9L24.5 28.7Z"/><path fill="#8a5806" d="M16 17L24.5 28.7L16.0 23.3Z"/><path fill="#c98d17" d="M16 17L16.0 23.3L7.5 28.7Z"/><path fill="#b67d10" d="M16 17L7.5 28.7L10.0 18.9Z"/><path fill="#ffd657" d="M16 17L10.0 18.9L2.2 12.5Z"/><path fill="#e2a826" d="M16 17L2.2 12.5L12.3 11.9Z"/><path fill="#fffbe0" d="M16 17L12.3 11.9L16.0 2.5Z"/><path d="M16.0 2.5L19.7 11.9L29.8 12.5L22.0 18.9L24.5 28.7L16.0 23.3L7.5 28.7L10.0 18.9L2.2 12.5L12.3 11.9Z" fill="none" stroke="#ffe9a3" stroke-width=".7" stroke-linejoin="round"/></svg>
 diff --git a/docs/sw.js b/docs/sw.js
-index e5e9cf0..ee6d74a 100644
+index ee6d74a..18222c2 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v12',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
-+const C='golf-v13',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
+-const C='golf-v13',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
++const C='golf-v14',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
+diff --git a/server.js b/server.js
+index 50d386d..37c5a89 100644
+--- a/server.js
++++ b/server.js
+@@ -1,6 +1,6 @@
+ const http=require('http'),fs=require('fs'),path=require('path');
+ const root=path.join(__dirname,'docs');
+-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg'};
++const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+ http.createServer((q,r)=>{
+   let f=path.join(root,q.url.split('?')[0]);
+   if(!f.startsWith(root)){r.writeHead(403);return r.end();}
