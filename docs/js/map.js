@@ -1,5 +1,6 @@
 // Satellite view of the current hole, turned so the green is always at the top
 import {metres} from './geo.js';
+import {drawHole,flag} from './art.js';
 const URL_='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
 const tiles=new Map();
 let style='drawn';
@@ -46,32 +47,6 @@ function tile(path){
   }
   return img.complete&&img.naturalWidth?img:null;
 }
-// Our own picture of the hole, drawn from the mapped shapes. px is pixels per metre
-function drawHole(g,d,screen,px,W,H){
-  const trace=(pts,close)=>{g.beginPath();pts.forEach(([lat,lon],i)=>g[i?'lineTo':'moveTo'](...screen({lat,lon})));if(close)g.closePath();};
-  const fill=(list,colour,edge,width=1)=>{for(const o of list){trace(o,true);g.fillStyle=colour;g.fill();if(edge){g.strokeStyle=edge;g.lineWidth=width*px;g.stroke();}}};
-  g.lineCap=g.lineJoin='round';
-  g.fillStyle='#173d22';g.fillRect(0,0,W,H);
-  trace(d.line);g.strokeStyle='#245a2c';g.lineWidth=60*px;g.stroke();
-  fill(d.wood,'#0f2c18','#12331c',3);
-  fill(d.water,'#2f7fc1','#8cc4e8');
-  for(const o of d.stream){trace(o);g.strokeStyle='#2f7fc1';g.lineWidth=3*px;g.stroke();}
-  // Fairways with mowing stripes
-  fill(d.fairway,'#4f9a3d','#3b7d31',3);
-  for(const o of d.fairway){
-    g.save();trace(o,true);g.clip();g.fillStyle='rgba(255,255,255,.07)';
-    for(let y=0;y<H;y+=24*px)g.fillRect(0,y,W,12*px);
-    g.restore();
-  }
-  fill(d.teebox,'#6cb553','#3b7d31');
-  if(d.green)fill([d.green],'#8ed66a','#4f9a3d',3);
-  fill(d.bunker,'#e8d49a','#bfa76a');
-  for(const [lat,lon] of d.trees){
-    const [x,y]=screen({lat,lon});
-    g.beginPath();g.arc(x,y,4*px,0,7);g.fillStyle='#0e3319';g.fill();
-    g.beginPath();g.arc(x-px,y-px,2.5*px,0,7);g.fillStyle='#1d5229';g.fill();
-  }
-}
 export function drawMap(cv,h,fix,d){
   again=()=>{cv.dataset.key='';if(cv.isConnected)drawMap(cv,h,fix,d);};
   if(!cv.onpointerdown)controls(cv);
@@ -95,7 +70,7 @@ export function drawMap(cv,h,fix,d){
   // Course files made before the drawn map have no shapes, so they stay on satellite
   const drawn=style==='drawn'&&!!d?.line;
   cv.parentElement.querySelector('.credit').textContent=drawn?'Map © OpenStreetMap':'Imagery © Esri · Map © OpenStreetMap';
-  if(drawn)drawHole(g,d,screen,scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),W,H);
+  if(drawn)drawHole(g,d,screen,scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),W,H,turn);
   else{
     const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale/dpr)))), size=256/2**z;
     const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
@@ -112,6 +87,6 @@ export function drawMap(cv,h,fix,d){
   if(h.green&&!drawn)path(h.green.map(([lat,lon])=>({lat,lon})));
   path([from,h.middle]);
   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
-  dot(h.middle,5,'#ff4d3d');
+  if(drawn)flag(g,...screen(h.middle),dpr);else dot(h.middle,5,'#ff4d3d');
   dot(from,7,on?'#2f8cff':'#fff');
 }

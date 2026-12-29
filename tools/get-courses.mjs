@@ -1,5 +1,6 @@
 // Downloads the hole maps for our courses into docs/courses.json. Run: node tools/get-courses.mjs
 import {writeFileSync} from 'node:fs';
+import {addTrees} from './trees.mjs';
 const BOX='-30.05,30.85,-29.70,31.15';
 const WANT={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i};
 async function ask(query){
@@ -69,6 +70,11 @@ for(const [name,match] of Object.entries(WANT)){
   const n=k=>holes.filter(h=>h?.[k]?.length).length;
   console.log(`${name}: ${count} holes, ${holes.filter(h=>h?.green).length} green outlines`);
   console.log(`  holes with: fairway ${n('fairway')}, bunkers ${n('bunker')}, tee boxes ${n('teebox')}, water ${holes.filter(h=>h?.water?.length||h?.stream?.length).length}, trees ${holes.filter(h=>h?.wood?.length||h?.trees?.length).length}`);
+  if(count===18){
+    console.log('  Reading the satellite pictures for trees, this takes a minute...');
+    const missed=await addTrees(holes,off);
+    console.log(`  tree patches found: ${holes.reduce((a,h)=>a+h.canopy.length,0)}${missed?` (${missed} spots had no picture)`:''}`);
+  }
   if(count===18)out[name]=holes; else console.log('  Not saved, it needs all 18 holes');
 }
 if(!Object.keys(out).length){console.log('Nothing saved.');process.exit(1);}
