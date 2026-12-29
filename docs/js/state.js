@@ -1,9 +1,27 @@
 // Everything saved on the phone, plus small shared helpers
+import {PARS,TWICE} from './clubs.js';
 const KEY='golf1';
 export const POINTS=['tee','front','middle','back'];
 export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',tee:null,favs:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
 export const ui={view:'home'};
+const GREEN=['front','middle','back'];
+// Fill in real pars, without overwriting a course whose pars were already changed by hand
+export function applyPars(c){
+  const p=PARS[c.name]; if(!p||c.holes.some(h=>h.par!==4))return;
+  while(c.holes.length<p.length)c.holes.push({par:4});
+  [...p].forEach((n,i)=>c.holes[i].par=+n);
+  if(TWICE.includes(c.name)){
+    if(c.count===9)c.count=18;
+    for(let i=0;i<9;i++)for(const k of GREEN)if(c.holes[i][k])c.holes[i+9][k]??=c.holes[i][k];
+  }
+}
+S.courses.forEach(applyPars);
+// Save a marked point. A green that is played twice is saved for both holes
+export function setPoint(c,i,k,p){
+  c.holes[i][k]=p;
+  if(TWICE.includes(c.name)&&GREEN.includes(k)&&c.holes[(i+9)%18])c.holes[(i+9)%18][k]=p;
+}
 export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{alert('Could not save on this phone');}};
 export const course=()=>S.courses[S.c];
 export const hole=()=>course().holes[S.hole];

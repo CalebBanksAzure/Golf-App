@@ -1,5 +1,5 @@
 import {metres,smooth,average} from './geo.js';
-import {$,S,ui,hole,course,save} from './state.js';
+import {$,S,ui,hole,course,save,setPoint} from './state.js';
 
 export const gps={fix:null,marking:null,err:''};
 let watch=null;
@@ -30,11 +30,11 @@ export function live(){
 
 export function mark(k,done){
   if(gps.marking)return;
-  const h=hole(); gps.marking={samples:[]}; live();
+  const c=course(), i=S.hole; gps.marking={samples:[]}; live();
   setTimeout(()=>{
     const s=gps.marking.samples; gps.marking=null;
     if(s.length<3){alert('GPS not accurate enough. Stay in the open and try again.');return live();}
-    h[k]=average(s); save(); done();
+    setPoint(c,i,k,average(s)); save(); done();
   },10000);
 }
 

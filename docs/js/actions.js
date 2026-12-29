@@ -1,4 +1,4 @@
-import {S,ui,course,hole,save,holeRange,$} from './state.js';
+import {S,ui,course,hole,save,holeRange,setPoint,applyPars,$} from './state.js';
 import {parseCoords} from './geo.js';
 import {gps,dist} from './gps.js';
 import {render} from './render.js';
@@ -6,7 +6,7 @@ import {render} from './render.js';
 export function paste(k){
   const t=prompt('Paste the coordinates from Google Maps, e.g. -29.812345, 31.012345'); if(!t)return;
   const p=parseCoords(t); if(!p)return alert('Those do not look like coordinates');
-  hole()[k]=p; save(); render();
+  setPoint(course(),S.hole,k,p); save(); render();
 }
 
 
@@ -27,6 +27,7 @@ export function startMatch(){
   // Marked points are kept even if the hole count is lowered
   while(course().holes.length<count)course().holes.push({par:4});
   course().count=count;
+  applyPars(course());
   S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};ui.view='play';save();render();
 }
 export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
@@ -46,7 +47,7 @@ export async function backup(){
 }
 export function restore(){
   const t=prompt('Paste a backup'); if(!t)return;
-  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
+  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);S.courses.forEach(applyPars);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
 }
 export function saveName(){S.name=$('#who').value.trim()||S.name;ui.view='home';save();render();}
 export function saveTee(){
@@ -60,5 +61,5 @@ export function addCourse(){
   if(!name)return alert('Type the course name');
   if(!Number.isInteger(count)||count<1||count>36)return alert('Use a whole number of holes from 1 to 36');
   if(S.courses.some(c=>c.name===name))return alert('That course is already saved');
-  S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});ui.view='courses';save();render();
+  S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});applyPars(S.courses.at(-1));ui.view='courses';save();render();
 }

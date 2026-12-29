@@ -3,6 +3,19 @@ const DURBAN=['Amanzimtoti Country Club','Athlone Golf Club','Bluff National Par
 const NORTH_COAST=['Prince\'s Grant Golf Estate','Simbithi Country Club','Umhlali Country Club','Zimbali Country Club','Zimbali Lakes Golf Resort'];
 const ELSEWHERE=['Arabella Golf Club','Bloemfontein Golf Club','Fancourt','George Golf Club','Glendower Golf Club','Humewood Golf Club','Leopard Creek','Maritzburg Golf Club','Mowbray Golf Club','Pearl Valley','Pinnacle Point','Pretoria Country Club','Royal Cape Golf Club','Royal Johannesburg & Kensington','San Lameer','Selborne Golf Estate','Steenberg Golf Club','Victoria Country Club','Westlake Golf Club','Wild Coast Sun Country Club'];
 export const CLUBS=[...DURBAN,...NORTH_COAST,...ELSEWHERE];
-export const NINE_HOLES=['Camelot Country Club','Maidstone Golf Club'];
+export const NINE_HOLES=['Maidstone Golf Club'];
+// Par for holes 1 to 18, men's card, from online scorecards. Courses not listed here have no confirmed pars
+export const PARS={
+  'Bluff National Park Golf Club':'534444534443445354',
+  'Camelot Country Club':'434344454435344444',
+  'Cotswold Downs':'544434345444534345',
+  'Durban Country Club':'435344454543453444',
+  'Durban Country Club - Beachwood':'435544344453444453',
+  'Kloof Country Club':'434353544434444453',
+  'Mount Edgecombe - The Lakes':'453444354443445435',
+  'Mount Edgecombe - The Woods':'443434453435453444',
+  'Royal Durban Golf Club':'434453444543534445'};
+// Nine greens played twice from different tees for 18 holes
+export const TWICE=['Camelot Country Club'];
 // Other names and spellings people search for
 export const ALIASES={'Durban Country Club - Beachwood':'beechwood','Papwa Sewgolum (Durban Golf Club)':'reservoir hills','Royal Durban Golf Club':'durban royal greyville'};
