@@ -1,252 +1,237 @@
-diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 57ae736..bf8b405 100644
---- a/docs/css/styles.css
-+++ b/docs/css/styles.css
-@@ -223,3 +223,16 @@ html,body{height:100%;overflow:hidden}
- .credit{position:absolute;left:0;right:0;bottom:3px;font-size:10px;color:#fff;text-shadow:0 1px 3px #000}
- .screen[data-view=play] .dock{margin:0;gap:6px;padding:8px}
- .screen[data-view=play] .primary{min-height:48px}
-+
-+/* Zoom buttons and a slimmer score panel */
-+.map canvas{touch-action:none}
-+.zoom{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
-+.zoom button{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;font-size:22px;background-color:rgba(3,13,11,.7)}
-+.screen[data-view=play] .dock{gap:4px;padding:6px 8px;border-radius:18px}
-+.screen[data-view=play] .holebar{grid-template-columns:40px 1fr 40px}
-+.screen[data-view=play] .holebar h2{font-size:18px;line-height:1.1}
-+.screen[data-view=play] .holebar button,.screen[data-view=play] .stepper button:not(.primary){width:40px;height:40px;min-height:40px;font-size:24px}
-+.screen[data-view=play] .unit{font-size:11px;line-height:1.1}
-+.screen[data-view=play] .stepper{gap:8px}
-+.screen[data-view=play] .score{min-width:44px;font-size:28px}
-+.screen[data-view=play] .stepper .primary{flex:1;width:auto;height:auto;min-height:44px;padding:4px 10px;border-radius:14px;font-size:16px;color:var(--ink)}
-diff --git a/docs/js/actions.js b/docs/js/actions.js
-index a9bae76..a3a7f7f 100644
---- a/docs/js/actions.js
-+++ b/docs/js/actions.js
-@@ -49,13 +49,11 @@ export function restore(){
-   const t=prompt('Paste a backup'); if(!t)return;
-   try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);S.courses.forEach(applyPars);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
- }
--export function saveName(){S.name=$('#who').value.trim()||S.name;ui.view='home';save();render();}
--export function saveTee(){
--  const date=$('#tdate').value, time=$('#ttime').value, club=$('#tclub').value.trim();
--  if(!date||!time||!club)return alert('Fill in the date, time and club');
--  S.tee={date,time,club};ui.view='home';save();render();
-+export function saveName(){
-+  const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
-+  if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
-+  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;ui.view='home';save();render();
- }
--export function clearTee(){S.tee=null;ui.view='home';save();render();}
- export function addCourse(){
-   const name=$('#name').value.trim(), count=+$('#count').value;
-   if(!name)return alert('Type the course name');
-diff --git a/docs/js/main.js b/docs/js/main.js
-index fc66d90..e498585 100644
---- a/docs/js/main.js
-+++ b/docs/js/main.js
-@@ -3,7 +3,7 @@ import {results,favRows} from './views/match.js';
- import {gps,startGps,live,mark,watchTees} from './gps.js';
- import {render} from './render.js';
- import {loadCourses} from './coursedata.js';
--import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,saveTee,clearTee,addCourse} from './actions.js';
-+import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,addCourse} from './actions.js';
+diff --git a/docs/js/coursedata.js b/docs/js/coursedata.js
+index 69d246e..7373305 100644
+--- a/docs/js/coursedata.js
++++ b/docs/js/coursedata.js
+@@ -1,6 +1,7 @@
+ // Hole maps made by tools/get-courses.mjs, so nothing has to be marked by hand
+ let mapped={};
+ export async function loadCourses(){try{mapped=await (await fetch('courses.json')).json();}catch{}}
++export const shapes=(name,i)=>mapped[name]?.[i];
+ export function applyMap(c){
+   mapped[c?.name]?.forEach((h,i)=>{
+     const t=c.holes[i]??={par:h.par||4};
+diff --git a/docs/js/gps.js b/docs/js/gps.js
+index 4ba6e07..48e712f 100644
+--- a/docs/js/gps.js
++++ b/docs/js/gps.js
+@@ -1,6 +1,7 @@
+ import {metres,smooth,average} from './geo.js';
+ import {$,S,ui,hole,course,save,setPoint} from './state.js';
+ import {drawMap} from './map.js';
++import {shapes} from './coursedata.js';
  
- // Lets iPhones show the pressed state the moment a finger lands
- document.addEventListener('touchstart',()=>{},{passive:true});
-@@ -38,7 +38,7 @@ app.addEventListener('click',e=>{
-     saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},
-     deleteRound:()=>{if(!confirm('Delete this round for good?'))return;S.rounds.splice(ui.held,1);ui.held=null;save();render();},
-     closeRound:()=>{ui.held=null;render();},
--    drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,saveTee,clearTee,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
-+    drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
- });
- app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
+ export const gps={fix:null,marking:null,err:''};
+ let watch=null;
+@@ -37,7 +38,7 @@ export function live(){
+   const age=fix?Math.round((Date.now()-fix.t)/1000):0;
+   g.textContent=marking?`Stand still. ${marking.samples.length} good readings`:err||(!fix?'Searching for GPS':age>=20?`GPS is ${age}s old`:`GPS within ${Math.round(fix.acc)} m`);
+   g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
+-  if($('#map'))drawMap($('#map'),hole(),fix&&age<20?fix:null);
++  if($('#map'))drawMap($('#map'),hole(),fix&&age<20?fix:null,shapes(course().name,S.hole));
+   if($('#mid')){$('#mid').textContent=dist('middle');$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
+ }
  
 diff --git a/docs/js/map.js b/docs/js/map.js
-index d76eea5..e6eb98f 100644
+index e6eb98f..851019e 100644
 --- a/docs/js/map.js
 +++ b/docs/js/map.js
-@@ -3,6 +3,35 @@ import {metres} from './geo.js';
+@@ -2,6 +2,8 @@
+ import {metres} from './geo.js';
  const URL_='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
  const tiles=new Map();
++let style='drawn';
++try{style=localStorage.getItem('golfmap')||style;}catch{}
  let again=null;
-+// How far the person has zoomed and dragged. Starts again on each new hole
-+const view={hole:'',zoom:1,x:0,y:0};
-+function zoomAt(cv,k,cx,cy){
-+  const zoom=Math.max(.6,Math.min(6,view.zoom*k)), by=zoom/view.zoom, ax=cv.width/2+view.x, ay=cv.height*.38+view.y;
-+  view.x=cx+(ax-cx)*by-cv.width/2;view.y=cy+(ay-cy)*by-cv.height*.38;view.zoom=zoom;
-+}
-+// Pinch or use the buttons to zoom, drag with one finger to look around
-+function controls(cv){
-+  const down=new Map(), ratio=()=>cv.width/cv.clientWidth;
-+  const at=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*ratio(),(e.clientY-r.top)*ratio()];};
-+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down.set(e.pointerId,at(e));};
-+  cv.onpointerup=cv.onpointercancel=e=>down.delete(e.pointerId);
-+  cv.onpointermove=e=>{
-+    const old=down.get(e.pointerId);if(!old)return;
-+    const now=at(e), other=[...down].find(([id])=>id!==e.pointerId)?.[1];
-+    down.set(e.pointerId,now);
-+    if(other){
-+      const was=Math.hypot(old[0]-other[0],old[1]-other[1]), is=Math.hypot(now[0]-other[0],now[1]-other[1]);
-+      if(was&&is)zoomAt(cv,is/was,(now[0]+other[0])/2,(now[1]+other[1])/2);
-+      view.x+=(now[0]-old[0])/2;view.y+=(now[1]-old[1])/2;
-+    }else{view.x+=now[0]-old[0];view.y+=now[1]-old[1];}
-+    again();
-+  };
-+  for(const b of cv.parentElement.querySelectorAll('[data-z]'))b.onclick=()=>{
-+    if(b.dataset.z==='reset'){view.zoom=1;view.x=view.y=0;}
-+    else zoomAt(cv,b.dataset.z==='in'?1.5:1/1.5,cv.width/2,cv.height/2);
-+    again();
-+  };
-+}
- const world=p=>{const s=Math.sin(p.lat*Math.PI/180);return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};};
- function tile(path){
-   let img=tiles.get(path);
-@@ -16,20 +45,23 @@ function tile(path){
+ // How far the person has zoomed and dragged. Starts again on each new hole
+ const view={hole:'',zoom:1,x:0,y:0};
+@@ -27,7 +29,8 @@ function controls(cv){
+     again();
+   };
+   for(const b of cv.parentElement.querySelectorAll('[data-z]'))b.onclick=()=>{
+-    if(b.dataset.z==='reset'){view.zoom=1;view.x=view.y=0;}
++    if(b.dataset.z==='style'){style=style==='drawn'?'photo':'drawn';try{localStorage.setItem('golfmap',style);}catch{}}
++    else if(b.dataset.z==='reset'){view.zoom=1;view.x=view.y=0;}
+     else zoomAt(cv,b.dataset.z==='in'?1.5:1/1.5,cv.width/2,cv.height/2);
+     again();
+   };
+@@ -43,8 +46,34 @@ function tile(path){
+   }
+   return img.complete&&img.naturalWidth?img:null;
  }
- export function drawMap(cv,h,fix){
-   again=()=>{cv.dataset.key='';if(cv.isConnected)drawMap(cv,h,fix);};
-+  if(!cv.onpointerdown)controls(cv);
+-export function drawMap(cv,h,fix){
+-  again=()=>{cv.dataset.key='';if(cv.isConnected)drawMap(cv,h,fix);};
++// Our own picture of the hole, drawn from the mapped shapes. px is pixels per metre
++function drawHole(g,d,screen,px,W,H){
++  const trace=(pts,close)=>{g.beginPath();pts.forEach(([lat,lon],i)=>g[i?'lineTo':'moveTo'](...screen({lat,lon})));if(close)g.closePath();};
++  const fill=(list,colour,edge,width=1)=>{for(const o of list){trace(o,true);g.fillStyle=colour;g.fill();if(edge){g.strokeStyle=edge;g.lineWidth=width*px;g.stroke();}}};
++  g.lineCap=g.lineJoin='round';
++  g.fillStyle='#173d22';g.fillRect(0,0,W,H);
++  trace(d.line);g.strokeStyle='#245a2c';g.lineWidth=60*px;g.stroke();
++  fill(d.wood,'#0f2c18','#12331c',3);
++  fill(d.water,'#2f7fc1','#8cc4e8');
++  for(const o of d.stream){trace(o);g.strokeStyle='#2f7fc1';g.lineWidth=3*px;g.stroke();}
++  // Fairways with mowing stripes
++  fill(d.fairway,'#4f9a3d','#3b7d31',3);
++  for(const o of d.fairway){
++    g.save();trace(o,true);g.clip();g.fillStyle='rgba(255,255,255,.07)';
++    for(let y=0;y<H;y+=24*px)g.fillRect(0,y,W,12*px);
++    g.restore();
++  }
++  fill(d.teebox,'#6cb553','#3b7d31');
++  if(d.green)fill([d.green],'#8ed66a','#4f9a3d',3);
++  fill(d.bunker,'#e8d49a','#bfa76a');
++  for(const [lat,lon] of d.trees){
++    const [x,y]=screen({lat,lon});
++    g.beginPath();g.arc(x,y,4*px,0,7);g.fillStyle='#0e3319';g.fill();
++    g.beginPath();g.arc(x-px,y-px,2.5*px,0,7);g.fillStyle='#1d5229';g.fill();
++  }
++}
++export function drawMap(cv,h,fix,d){
++  again=()=>{cv.dataset.key='';if(cv.isConnected)drawMap(cv,h,fix,d);};
+   if(!cv.onpointerdown)controls(cv);
    const dpr=Math.min(devicePixelRatio||1,2), W=Math.round(cv.clientWidth*dpr), H=Math.round(cv.clientHeight*dpr);
    if(!W||!H||!h.tee||!h.middle)return;
-+  const name=`${h.middle?.lat},${h.middle?.lon}`;
-+  if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;}
+@@ -53,7 +82,7 @@ export function drawMap(cv,h,fix){
    // Only follow the player while they are on this hole
    const on=fix&&metres(fix,h.middle)<metres(h.tee,h.middle)+120;
    const from=on?fix:h.tee;
--  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on].join();
-+  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y].join();
+-  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y].join();
++  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,style,!!d?.line].join();
    if(cv.dataset.key===key)return;
    cv.dataset.key=key;cv.width=W;cv.height=H;
    const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
-   // Never zoom in closer than about 70 m, or the picture turns to mush
-   const min=70/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256);
--  const scale=H*.5/Math.max(Math.hypot(m.x-f.x,m.y-f.y),min);
-+  const scale=H*.5/Math.max(Math.hypot(m.x-f.x,m.y-f.y),min)*view.zoom;
+@@ -63,18 +92,24 @@ export function drawMap(cv,h,fix){
    const turn=-Math.PI/2-Math.atan2(m.y-f.y,m.x-f.x), c=Math.cos(turn), s=Math.sin(turn);
--  const ax=W/2, ay=H*.38;
-+  const ax=W/2+view.x, ay=H*.38+view.y;
+   const ax=W/2+view.x, ay=H*.38+view.y;
    const screen=p=>{const q=world(p),x=(q.x-m.x)*scale,y=(q.y-m.y)*scale;return [ax+x*c-y*s,ay+x*s+y*c];};
-   const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale/dpr)))), size=256/2**z;
-   const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
-diff --git a/docs/js/render.js b/docs/js/render.js
-index e415699..68c786b 100644
---- a/docs/js/render.js
-+++ b/docs/js/render.js
-@@ -7,9 +7,9 @@ import {cardView} from './views/card.js';
- import {setupView} from './views/setup.js';
- import {matchView} from './views/match.js';
- import {homeView} from './views/home.js';
--import {statsView,coursesView,profileView,teeView,addView,editView} from './views/pages.js';
-+import {statsView,coursesView,profileView,addView,editView} from './views/pages.js';
- 
--const views={play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,tee:teeView,add:addView,edit:editView};
-+const views={play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
- const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
- // Only the middle area scrolls. The bottom bar sits outside it, so it never moves
- let shown='';
-diff --git a/docs/js/state.js b/docs/js/state.js
-index 1a2ad45..0805ff9 100644
---- a/docs/js/state.js
-+++ b/docs/js/state.js
-@@ -2,7 +2,7 @@
- import {PARS,TWICE} from './clubs.js';
- const KEY='golf1';
- export const POINTS=['tee','front','middle','back'];
--export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',tee:null,favs:[]};
-+export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',favs:[]};
- try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
- export const ui={view:'home'};
- const GREEN=['front','middle','back'];
-diff --git a/docs/js/views/card.js b/docs/js/views/card.js
-index 68ebf97..9f0a480 100644
---- a/docs/js/views/card.js
-+++ b/docs/js/views/card.js
-@@ -2,7 +2,9 @@ import {S,course} from '../state.js';
- import {esc} from './shared.js';
- export function cardView(){
-     const played=Object.entries(S.scores), tot=played.reduce((a,[,v])=>a+v,0), par=played.reduce((a,[i])=>a+course().holes[i].par,0);
-+  // Handicap strokes are shared out by the number of holes played
-+  const net=S.hcp!=='-'&&played.length?tot-Math.round(S.hcp*played.length/18):null;
-   return `<h2>${esc(course().name)}</h2>
--    <p class="total">${tot} <small>(${tot-par>0?'+':''}${tot-par})</small></p><section class="sheet glass"><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`;}).join('')}</table></section>
-+    <p class="total">${tot} <small>(${tot-par>0?'+':''}${tot-par})</small></p>${net===null?'':`<p class="label">Net ${net} with handicap ${esc(S.hcp)}</p>`}<section class="sheet glass"><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`;}).join('')}</table></section>
-     <button class="go primary" data-a="finish">Finish round</button>`;
- }
-diff --git a/docs/js/views/home.js b/docs/js/views/home.js
-index cf988d1..2357a4a 100644
---- a/docs/js/views/home.js
-+++ b/docs/js/views/home.js
-@@ -1,7 +1,6 @@
- import {S,course,roundStats} from '../state.js';
- import {esc,icon} from './shared.js';
- 
--const teeText=t=>new Date(`${t.date}T${t.time}`).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
- const one=n=>n.toFixed(1);
- function chart(v){
-   if(v.length<2)return '';
-@@ -15,12 +14,9 @@ export function homeView(){
-   const avg=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length;
-   const diff=last.length&&prev.length?avg(last,'score')-avg(prev,'score'):null;
-   const over=last.length?avg(last,'over'):null;
--  const t=S.tee&&new Date(`${S.tee.date}T23:59`)>=new Date()?S.tee:null;
-   const going=S.play.length&&course();
-   return `<header class="top"><img src="logo.png" alt="Golf Guide. Play, track, improve"><button data-v="profile" aria-label="Settings">${icon('gear')}</button></header>
-   <div class="hello"><h1>Good ${h<12?'Morning':h<18?'Afternoon':'Evening'}, <span>${esc(S.name)}</span></h1><p>Ready to hit some balls?</p></div>
--  <section class="card glass tee"><div><small>${icon('calendar')} Next Tee Time</small><strong>${t?teeText(t):'Not set'}</strong><small>${icon('pin')} ${t?esc(t.club):'Add your next booking'}</small></div>
--    <button class="pill" data-v="tee">${t?'View Details':'Set Time'} ›</button></section>
-   <button class="go primary start" data-a="${going?'resume':'match'}"><img src="golfer.png" alt=""><span>${going?'Resume Round':'Start Round'}</span><span>›</span></button>
-   <section class="card glass tappable" data-v="stats"><div class="head"><b>${icon('trend')} Your Performance</b><button data-v="stats">Last 10 Rounds ›</button></div>
-   ${last.length?`<div class="perf"><div class="ring">${Math.round(avg(last,'score'))}<small>Avg Score</small></div>
-diff --git a/docs/js/views/pages.js b/docs/js/views/pages.js
-index 0f5f552..f28f220 100644
---- a/docs/js/views/pages.js
-+++ b/docs/js/views/pages.js
-@@ -14,14 +14,9 @@ export const editView=()=>{
- export const coursesView=()=>`<h2>Courses</h2>${S.courses.map((c,i)=>`<button class="go" data-c="${i}">${esc(c.name)} (${c.count||c.holes.length} holes) ›</button>`).join('')}
-   <button class="go primary" data-c="-1">Add a course</button>`;
- export const profileView=()=>`<h2>Profile</h2><section class="form glass stack"><label class="field"><span>Your name</span><input id="who" value="${esc(S.name)}" maxlength="20"></label>
--  <button class="go" data-a="saveName">Save name</button></section>
-+  <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
-+  <button class="go" data-a="saveName">Save profile</button></section>
-   <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
--export const teeView=()=>{
--  const t=S.tee||{date:'',time:'',club:''};
--  const f=(id,label,type,v)=>`<label class="field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(v)}"></label>`;
--  return `<h2>Next Tee Time</h2><section class="form glass stack">${f('tdate','Date','date',t.date)}${f('ttime','Time','time',t.time)}${f('tclub','Golf club','text',t.club)}</section>
--    <button class="go primary" data-a="saveTee">Save tee time</button>${S.tee?'<button class="go" data-a="clearTee">Remove tee time</button>':''}`;
--};
- export const addView=()=>`<h2>Add a course</h2><section class="form glass stack"><label class="field"><span>Name</span><input id="name" autocomplete="off"></label>
-   <label class="field"><span>Holes on this course</span><input id="count" type="number" inputmode="numeric" min="1" max="36" value="18"></label></section>
-   <button class="go primary" data-a="addCourse">Save course</button>`;
+-  const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale/dpr)))), size=256/2**z;
+-  const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
+-  const range=i=>{const v=corners.map(p=>p[i]);return [Math.floor(Math.min(...v)/size),Math.floor(Math.max(...v)/size)];};
+-  const [x0,x1]=range(0),[y0,y1]=range(1);
+-  g.setTransform(c,s,-s,c,ax,ay);
+-  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+-    const img=tile(`${z}/${y}/${x}`);
+-    if(img)g.drawImage(img,(x*size-m.x)*scale,(y*size-m.y)*scale,size*scale+1,size*scale+1);
++  // Course files made before the drawn map have no shapes, so they stay on satellite
++  const drawn=style==='drawn'&&!!d?.line;
++  cv.parentElement.querySelector('.credit').textContent=drawn?'Map © OpenStreetMap':'Imagery © Esri · Map © OpenStreetMap';
++  if(drawn)drawHole(g,d,screen,scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),W,H);
++  else{
++    const z=Math.max(14,Math.min(18,Math.round(Math.log2(scale/dpr)))), size=256/2**z;
++    const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
++    const range=i=>{const v=corners.map(p=>p[i]);return [Math.floor(Math.min(...v)/size),Math.floor(Math.max(...v)/size)];};
++    const [x0,x1]=range(0),[y0,y1]=range(1);
++    g.setTransform(c,s,-s,c,ax,ay);
++    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
++      const img=tile(`${z}/${y}/${x}`);
++      if(img)g.drawImage(img,(x*size-m.x)*scale,(y*size-m.y)*scale,size*scale+1,size*scale+1);
++    }
+   }
+   g.setTransform(1,0,0,1,0,0);g.lineWidth=2*dpr;g.strokeStyle='#fff';
+   const path=pts=>{g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...screen(p)));g.stroke();};
+-  if(h.green)path(h.green.map(([lat,lon])=>({lat,lon})));
++  if(h.green&&!drawn)path(h.green.map(([lat,lon])=>({lat,lon})));
+   path([from,h.middle]);
+   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
+   dot(h.middle,5,'#ff4d3d');
 diff --git a/docs/js/views/play.js b/docs/js/views/play.js
-index 015c137..a3c39c9 100644
+index a3c39c9..7c9ecc9 100644
 --- a/docs/js/views/play.js
 +++ b/docs/js/views/play.js
-@@ -3,12 +3,12 @@ import {S,hole,course} from '../state.js';
+@@ -3,7 +3,7 @@ import {S,hole,course} from '../state.js';
  export function playView(){
    const h=hole(), n=S.scores[S.hole]??h.par;
    const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
--  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Satellite view of this hole"></canvas><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<p class="nomap">No hole map for this course yet</p>'}
-+  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Satellite view of this hole"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<p class="nomap">No hole map for this course yet</p>'}
+-  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Satellite view of this hole"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<p class="nomap">No hole map for this course yet</p>'}
++  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Satellite view of this hole"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<p class="nomap">No hole map for this course yet</p>'}
        <div class="yards"><div>Front<b id="front">–</b></div><div class="main"><b id="mid">–</b>m to middle</div><div>Back<b id="back">–</b></div></div>
        <div id="gps" class="gps" role="status"></div>
        <button class="link" data-a="report">Distance looks wrong</button></section>
-     <section class="dock glass">
-       <div class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><div><h2>Hole ${S.hole+1}</h2><p class="unit">Par ${h.par}${unsure?' (not confirmed)':''}</p></div><button data-a="nxt" aria-label="Next hole">›</button></div>
--      <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div><div class="score">${n}</div><p class="unit">strokes</p></div><button data-a="plus" aria-label="One more">+</button></div>
--      <button class="go primary" data-a="save">Save score and go on</button></section>`;
-+      <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div><div class="score">${n}</div><p class="unit">strokes</p></div><button data-a="plus" aria-label="One more">+</button>
-+        <button class="primary" data-a="save">Save &amp; next</button></div></section>`;
- }
 diff --git a/docs/sw.js b/docs/sw.js
-index 62526ff..1d24f86 100644
+index 1d24f86..c5e92e2 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v19',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/coursedata.js','courses.json'];
-+const C='golf-v20',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/coursedata.js','courses.json'];
+-const C='golf-v20',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/coursedata.js','courses.json'];
++const C='golf-v21',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/coursedata.js','courses.json'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
+diff --git a/tools/get-courses.mjs b/tools/get-courses.mjs
+index 0bbdafe..35c236f 100644
+--- a/tools/get-courses.mjs
++++ b/tools/get-courses.mjs
+@@ -2,12 +2,35 @@
+ import {writeFileSync} from 'node:fs';
+ const BOX='-30.05,30.85,-29.70,31.15';
+ const WANT={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i};
+-const query=`[out:json][timeout:90];(wr["leisure"="golf_course"](${BOX});way["golf"~"^(hole|green)$"](${BOX}););out body geom;`;
+-const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',
+-  headers:{'User-Agent':'golf-guide-course-download','Content-Type':'application/x-www-form-urlencoded'},
+-  body:'data='+encodeURIComponent(query)});
+-if(!res.ok){console.log(`The map server answered ${res.status}. Wait a minute and run it again.`);process.exit(1);}
+-const all=(await res.json()).elements;
++async function ask(query){
++  for(let go=1;;go++){
++    const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',
++      headers:{'User-Agent':'golf-guide-course-download','Content-Type':'application/x-www-form-urlencoded'},
++      body:'data='+encodeURIComponent(`[out:json][timeout:90];${query}out body geom;`)});
++    if(res.ok)return (await res.json()).elements;
++    if(go===3){console.log(`The map server answered ${res.status}. Wait a few minutes and run it again.`);process.exit(1);}
++    console.log('The map server is busy, trying again...');await new Promise(r=>setTimeout(r,20000));
++  }
++}
++const all=await ask(`(wr["leisure"="golf_course"](${BOX});way["golf"](${BOX});relation["golf"](${BOX}););`);
++// Water and trees, only around our courses
++const boxes=Object.values(WANT).map(m=>all.find(e=>e.tags?.leisure==='golf_course'&&e.bounds&&m.test(e.tags.name||''))?.bounds).filter(Boolean)
++  .map(b=>`${b.minlat},${b.minlon},${b.maxlat},${b.maxlon}`);
++const land=boxes.length?await ask(`(${boxes.map(b=>`wr["natural"~"^(water|wood)$"](${b});way["landuse"="forest"](${b});way["waterway"~"^(stream|river|drain|canal)$"](${b});node["natural"="tree"](${b});`).join('')});`):[];
++// Outlines of a way, or the outer edges of a shape made of several ways
++const outlines=e=>(e.geometry?[e.geometry]:(e.members||[]).filter(m=>m.role!=='inner'&&m.geometry).map(m=>m.geometry))
++  .map(g=>g.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6)]));
++const xy=([lat,lon])=>[lon*96500,lat*111195];
++// Metres from a point to the line a hole is played along
++function off(p,line){
++  const [x,y]=xy(p);let best=Infinity;
++  for(let i=1;i<line.length;i++){
++    const [ax,ay]=xy(line[i-1]),[bx,by]=xy(line[i]),dx=bx-ax,dy=by-ay;
++    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
++    best=Math.min(best,Math.hypot(x-ax-t*dx,y-ay-t*dy));
++  }
++  return best;
++}
+ const point=p=>({lat:p.lat,lon:p.lon});
+ const inside=(p,b)=>p.lat>=b.minlat&&p.lat<=b.maxlat&&p.lon>=b.minlon&&p.lon<=b.maxlon;
+ const centre=g=>{const o=g.slice(0,-1);return {lat:o.reduce((a,p)=>a+p.lat,0)/o.length,lon:o.reduce((a,p)=>a+p.lon,0)/o.length};};
+@@ -22,10 +45,30 @@ for(const [name,match] of Object.entries(WANT)){
+     if(!(i>=0&&i<18)||holes[i])continue;
+     const g=greens.map(g=>({g,d:gap(centre(g.geometry),end)})).sort((a,b)=>a.d-b.d)[0];
+     const near=g&&g.d<60?g.g.geometry:null;
+-    holes[i]={par:+h.tags.par||null,tee:point(h.geometry[0]),middle:near?centre(near):point(end),green:near?near.map(p=>[p.lat,p.lon]):null};
++    holes[i]={par:+h.tags.par||null,tee:point(h.geometry[0]),middle:near?centre(near):point(end),green:near?near.map(p=>[p.lat,p.lon]):null,
++      line:h.geometry.map(p=>[p.lat,p.lon]),fairway:[],bunker:[],teebox:[],water:[],stream:[],wood:[],trees:[]};
+   }
+   const count=holes.filter(Boolean).length;
++  if(count===18){
++    // Fairways, bunkers and tee boxes belong to whichever hole they sit closest to
++    for(const e of all){
++      const kind={fairway:'fairway',bunker:'bunker',tee:'teebox'}[e.tags?.golf];
++      if(kind)for(const o of outlines(e)){
++        const d=holes.map(h=>o.reduce((a,p)=>a+off(p,h.line),0)/o.length), i=d.indexOf(Math.min(...d));
++        if(d[i]<60)holes[i][kind].push(o);
++      }
++    }
++    // Water and trees can be shared between holes
++    for(const e of [...all,...land]){
++      const t=e.tags||{};
++      if(t.natural==='tree'){const p=[+e.lat.toFixed(6),+e.lon.toFixed(6)];for(const h of holes)if(off(p,h.line)<60)h.trees.push(p);continue;}
++      const kind=t.natural==='water'||/water_hazard/.test(t.golf||'')?'water':t.waterway?'stream':t.natural==='wood'||t.landuse==='forest'?'wood':null;
++      if(kind)for(const o of outlines(e))for(const h of holes)if(o.some(p=>off(p,h.line)<80))h[kind].push(o);
++    }
++  }
++  const n=k=>holes.filter(h=>h?.[k]?.length).length;
+   console.log(`${name}: ${count} holes, ${holes.filter(h=>h?.green).length} green outlines`);
++  console.log(`  holes with: fairway ${n('fairway')}, bunkers ${n('bunker')}, tee boxes ${n('teebox')}, water ${holes.filter(h=>h?.water?.length||h?.stream?.length).length}, trees ${holes.filter(h=>h?.wood?.length||h?.trees?.length).length}`);
+   if(count===18)out[name]=holes; else console.log('  Not saved, it needs all 18 holes');
+ }
+ if(!Object.keys(out).length){console.log('Nothing saved.');process.exit(1);}
