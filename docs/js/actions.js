@@ -18,8 +18,8 @@ export function step(d){
   go(list[(i+d+list.length)%list.length]);
 }
 export function startMatch(){
-  const pick=+$('#pick').value, name=$('#name')?.value.trim(), count=+$('#count').value, from=+$('#from').value, to=+$('#to').value;
-  if(pick<0&&!name)return alert('Type the course name');
+  const name=ui.pick, pick=S.courses.findIndex(c=>c.name===name), count=+$('#count').value, from=+$('#from').value, to=+$('#to').value;
+  if(!name)return;
   if(![count,from,to].every(v=>Number.isInteger(v)&&v>=1&&v<=36))return alert('Use whole numbers from 1 to 36');
   if(from>count||to>count)return alert(`This course has ${count} holes`);
   if(Object.keys(S.scores).length&&!confirm('This clears the unfinished card. Continue?'))return;
@@ -55,3 +55,10 @@ export function saveTee(){
   S.tee={date,time,club};ui.view='home';save();render();
 }
 export function clearTee(){S.tee=null;ui.view='home';save();render();}
+export function addCourse(){
+  const name=$('#name').value.trim(), count=+$('#count').value;
+  if(!name)return alert('Type the course name');
+  if(!Number.isInteger(count)||count<1||count>36)return alert('Use a whole number of holes from 1 to 36');
+  if(S.courses.some(c=>c.name===name))return alert('That course is already saved');
+  S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});ui.view='courses';save();render();
+}

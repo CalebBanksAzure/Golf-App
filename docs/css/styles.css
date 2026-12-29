@@ -6,7 +6,7 @@
 html{background:var(--bg)}
 body{margin:0;color:var(--ink);font:18px/1.35 -apple-system,system-ui,sans-serif;text-align:center;-webkit-tap-highlight-color:transparent}
 body::before{content:"";position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;z-index:-1;background:var(--bg) url(../bg.jpg) 72% top/cover no-repeat}
-@media (min-aspect-ratio:3/4){body::before{background:linear-gradient(transparent 30%,var(--bg) 85%),var(--bg) url(../hero.jpg) center top/cover no-repeat}}
+@media (min-aspect-ratio:3/4){body::before{background:linear-gradient(transparent 30%,var(--bg) 85%),var(--bg) url(../bg-wide.jpg) center top/cover no-repeat}}
 #app{display:flex;flex-direction:column;gap:12px;width:100%;max-width:440px;min-height:100vh;min-height:100dvh;margin:0 auto;
   padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px)}
 h1,h2{font-family:var(--display);margin:0;font-weight:700}
@@ -116,3 +116,11 @@ button:active{transform:scale(.97);box-shadow:inset 0 2px 10px rgba(0,0,0,.4)}
 .top button,.nav button,.head button{border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .nav button[aria-current]{background:rgba(126,232,74,.16);border-radius:20px;box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
 select option{background:#0d1a13}
+.select{display:flex;justify-content:space-between;align-items:center;padding:12px 22px}
+.options{max-height:40vh;overflow-y:auto;display:flex;flex-direction:column;margin-top:8px}
+.options button{flex:none;min-height:48px;border:0;border-bottom:1px solid rgba(255,255,255,.12);border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-align:left;font-weight:500}
+[hidden]{display:none!important}
+#find{width:100%}
+summary{min-height:32px;cursor:pointer;text-align:center}
+details .trio{margin-top:10px}
+button:disabled{opacity:.45;cursor:default}

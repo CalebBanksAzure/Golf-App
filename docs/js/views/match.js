@@ -1,15 +1,16 @@
-import {S,course} from '../state.js';
+import {S,ui} from '../state.js';
 import {esc} from './shared.js';
+import {CLUBS} from '../clubs.js';
 
 const num=(id,label,v)=>`<label class="field"><span>${label}</span><input id="${id}" type="number" inputmode="numeric" min="1" max="36" value="${v}"></label>`;
-export function matchView(pick=S.courses.length?S.c:-1){
-  const c=S.courses[pick], n=c?c.count||c.holes.length:18;
-  return `<div class="centre stack"><h2>Play a match</h2>
-    <section class="form glass stack">
-    <label class="field"><span>Course</span><select id="pick">${S.courses.map((x,i)=>`<option value="${i}" ${i===pick?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="-1" ${c?'':'selected'}>New course</option></select></label>
-    ${c?'':'<label class="field"><span>Name</span><input id="name" autocomplete="off"></label>'}
-    <div class="trio">${num('count','Holes on this course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div>
-    </section>
-    <button class="go primary" data-a="start">Start match</button>
+export function matchView(){
+  const names=[...new Set([...S.courses.map(c=>c.name),...CLUBS])];
+  const c=S.courses.find(c=>c.name===ui.pick), n=c?c.count||c.holes.length:18;
+  return `<div class="centre stack"><h2>Start Round</h2>
+    <button class="go select" data-a="drop" aria-expanded="false"><span>${ui.pick?esc(ui.pick):'Select course'}</span><span aria-hidden="true">▾</span></button>
+    <section id="list" class="card glass" hidden><input id="find" type="search" placeholder="Search courses" aria-label="Search courses" autocomplete="off">
+      <div class="options">${names.map(x=>`<button data-o="${esc(x)}">${esc(x)}</button>`).join('')}</div></section>
+    ${ui.pick?`<details class="card glass"><summary>Holes (change if not a full round)</summary><div class="trio">${num('count','Holes on course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div></details>`:''}
+    <button class="go primary" data-a="start" ${ui.pick?'':'disabled'}>Start match</button>
     <button class="go" data-a="cancel">Back</button></div>`;
 }

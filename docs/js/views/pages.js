@@ -16,3 +16,6 @@ export const teeView=()=>{
   return `<h2>Next Tee Time</h2><section class="form glass stack">${f('tdate','Date','date',t.date)}${f('ttime','Time','time',t.time)}${f('tclub','Golf club','text',t.club)}</section>
     <button class="go primary" data-a="saveTee">Save tee time</button>${S.tee?'<button class="go" data-a="clearTee">Remove tee time</button>':''}`;
 };
+export const addView=()=>`<h2>Add a course</h2><section class="form glass stack"><label class="field"><span>Name</span><input id="name" autocomplete="off"></label>
+  <label class="field"><span>Holes on this course</span><input id="count" type="number" inputmode="numeric" min="1" max="36" value="18"></label></section>
+  <button class="go primary" data-a="addCourse">Save course</button><button class="go" data-v="courses">Back</button>`;
