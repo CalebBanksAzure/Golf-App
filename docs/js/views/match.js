@@ -26,6 +26,5 @@ export function matchView(){
     <div id="favs" class="list glass" hidden>${favRows()}</div>
     ${ui.pick?`<p class="chosen">Selected<strong>${esc(ui.pick)}</strong></p>
     <details class="card glass"><summary>Holes (change if not a full round)</summary><div class="trio">${num('count','Holes on course',n)}${num('from','Start at hole',1)}${num('to','Finish on hole',n)}</div></details>`:''}
-    <button class="go primary" data-a="start" ${ui.pick?'':'disabled'}>Start match</button>
-    <button class="go" data-a="cancel">Back</button></div>`;
+    <button class="go primary" data-a="start" ${ui.pick?'':'disabled'}>Start match</button></div>`;
 }

@@ -139,3 +139,52 @@ button:disabled{opacity:.45;cursor:default}
 .note{color:var(--soft);font-size:15px;padding:12px}
 .chosen{color:var(--soft);font-size:15px}
 .chosen strong{display:block;color:var(--green);font-size:22px}
+
+/* Speed: live blur is what made Play and Card stutter, so it is off everywhere */
+*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.glass{background-color:rgba(5,16,11,.8);box-shadow:inset 0 1px 1px rgba(255,255,255,.22),0 6px 14px rgba(0,0,0,.4)}
+button{transition:transform .08s}
+
+/* Behaves like an app, not a web page */
+html,body{overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-size:16px}
+input{-webkit-user-select:text;user-select:text}
+
+/* Smaller controls */
+#app{gap:10px;padding-bottom:calc(env(safe-area-inset-bottom) + 76px)}
+h2{font-size:22px}
+button,input,select{min-height:48px;border-radius:14px}
+.primary{min-height:54px;font-size:18px}
+.start{min-height:76px;font-size:24px}
+.total{font-size:44px}
+td,th{padding:8px 6px}
+td:last-child{font-size:18px}
+.topbar{display:flex}
+.back{min-height:40px;padding:4px 16px;border-radius:999px;font-size:15px}
+.gps{font-size:14px;padding:4px 14px}
+.lens{padding-top:10px;border-radius:24px}
+.big{font-size:clamp(72px,23vw,104px)}
+.split b{font-size:28px}
+.split>div{padding:6px}
+.unit{font-size:14px}
+.dock{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:24px}
+.holebar{grid-template-columns:48px 1fr 48px}
+.holebar button,.stepper button{width:48px;height:48px;min-height:48px;font-size:28px;padding:0 0 4px}
+.score{min-width:72px;font-size:42px}
+.link{align-self:center;min-height:36px;padding:4px 12px;border:0;background:none;box-shadow:none;font-size:14px;font-weight:400;color:var(--soft);text-decoration:underline}
+
+/* Bottom bar, pinned low */
+.nav{position:fixed;left:0;right:0;margin:0 auto;width:calc(100% - 20px);max-width:420px;bottom:max(6px,calc(env(safe-area-inset-bottom) - 14px));padding:4px;z-index:2;background-color:#08140f}
+.nav button{min-height:50px}
+.nav .icon{width:24px;height:24px}
+
+/* Stats */
+.tappable{cursor:pointer}
+.tappable:active{transform:scale(.99)}
+.round{cursor:pointer;text-align:left}
+.round+.round{border-top:1px solid rgba(255,255,255,.12);padding-top:12px}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.danger{border-color:#ff7a6b;color:#ffb0a6}
+.edit{display:grid;grid-template-columns:1fr 48px 48px 48px;align-items:center;text-align:center;gap:6px;padding:4px 0}
+.edit span{text-align:left}
+.edit b{font-size:22px}

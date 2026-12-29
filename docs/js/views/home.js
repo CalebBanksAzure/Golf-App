@@ -22,7 +22,7 @@ export function homeView(){
   <section class="card glass tee"><div><small>${icon('calendar')} Next Tee Time</small><strong>${t?teeText(t):'Not set'}</strong><small>${icon('pin')} ${t?esc(t.club):'Add your next booking'}</small></div>
     <button class="pill" data-v="tee">${t?'View Details':'Set Time'} ›</button></section>
   <button class="go primary start" data-a="${going?'resume':'match'}"><img src="golfer.png" alt=""><span>${going?'Resume Round':'Start Round'}</span><span>›</span></button>
-  <section class="card glass"><div class="head"><b>${icon('trend')} Your Performance</b><button data-v="stats">Last 10 Rounds ›</button></div>
+  <section class="card glass tappable" data-v="stats"><div class="head"><b>${icon('trend')} Your Performance</b><button data-v="stats">Last 10 Rounds ›</button></div>
   ${last.length?`<div class="perf"><div class="ring">${Math.round(avg(last,'score'))}<small>Avg Score</small></div>
     <div><b>${diff===null?'–':(diff>0?'↑ ':'↓ ')+one(Math.abs(diff))}</b><span class="label">vs Previous 10</span></div>
     <div><b>${over>0?'+':''}${one(over)}</b><span class="label">Avg to Par</span></div></div>${chart(last.map(x=>x.score))}
