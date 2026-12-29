@@ -1,4 +1,4 @@
-const C='golf-v7',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','hero.jpg','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
+const C='golf-v8',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','hero.jpg','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 // Fresh copy when signal is good, saved copy after 2.5s or when offline
