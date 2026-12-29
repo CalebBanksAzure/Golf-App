@@ -1,12 +1,324 @@
-diff --git a/docs/js/imagery.js b/docs/js/imagery.js
-index 451c1f5..ae4f387 100644
---- a/docs/js/imagery.js
-+++ b/docs/js/imagery.js
-@@ -11,6 +11,6 @@ export const photoFailed=url=>{if(url.startsWith(MAPTILER))failed=Date.now();};
- export function source(){
-   if(hasMapTiler&&Date.now()-failed>60000)return {
-     maptiler:true,max:19,credit:'© MapTiler © OpenStreetMap contributors',
--    url:(z,x,y)=>`${MAPTILER}tiles/satellite-v4/${z}/${x}/${y}?key=${MAPTILER_KEY}`};
-+    url:(z,x,y)=>`${MAPTILER}tiles/satellite-v2/${z}/${x}/${y}.jpg?key=${MAPTILER_KEY}`};
-   return {maptiler:false,max:18,credit:'Imagery © Esri · Map © OpenStreetMap',url:(z,x,y)=>`${ESRI}${z}/${y}/${x}`};
+diff --git a/docs/css/styles.css b/docs/css/styles.css
+index 1ce63b6..5ca66b2 100644
+--- a/docs/css/styles.css
++++ b/docs/css/styles.css
+@@ -214,7 +214,8 @@ html,body{height:100%;overflow:hidden}
+ .screen[data-view=play]{overflow:hidden;touch-action:none;gap:8px;padding:8px 12px}
+ .screen>.map{flex:1 1 0;min-height:0;position:relative;overflow:hidden;border-radius:22px}
+ .map canvas{position:absolute;inset:0;width:100%;height:100%}
+-.nomap{margin-top:40%;color:var(--soft)}
++.nomap{margin-top:30%;padding:0 90px 0 16px;color:var(--soft)}
++.nomap button{margin-top:14px}
+ /* White distance card down the side, so the hole stays in view */
+ .yards{position:absolute;top:8px;right:8px;min-width:76px;padding:4px 8px;border-radius:12px;background:rgba(255,255,255,.95);box-shadow:0 2px 10px rgba(0,0,0,.35);text-align:center;font-size:11px;font-weight:600;color:#55605a}
+ .yards div{padding:4px 0}
+diff --git a/docs/js/clubs.js b/docs/js/clubs.js
+index 768d675..db2f894 100644
+--- a/docs/js/clubs.js
++++ b/docs/js/clubs.js
+@@ -21,3 +21,6 @@ export const PARS={
+ export const TWICE=['Camelot Country Club'];
+ // Other names and spellings people search for
+ export const ALIASES={'Durban Country Club - Beachwood':'beechwood','Papwa Sewgolum (Durban Golf Club)':'reservoir hills','Royal Durban Golf Club':'durban royal greyville'};
++// Scorecard length in metres of holes 1 to 18, to catch a downloaded map of the wrong hole.
++// Windsor Park also has a short mashie course with its own holes 1 to 9
++export const LENGTHS={'Windsor Park Golf Course':[353,427,410,206,319,385,442,133,309,344,147,405,313,180,441,316,338,311]};
+diff --git a/docs/js/coursedata.js b/docs/js/coursedata.js
+index 7373305..fd26961 100644
+--- a/docs/js/coursedata.js
++++ b/docs/js/coursedata.js
+@@ -1,10 +1,20 @@
+ // Hole maps made by tools/get-courses.mjs, so nothing has to be marked by hand
++import {fits} from './geo.js';
++import {LENGTHS} from './clubs.js';
+ let mapped={};
+-export async function loadCourses(){try{mapped=await (await fetch('courses.json')).json();}catch{}}
++// Leaves out downloaded holes that are far too short or long to be the real ones
++export const checked=all=>Object.fromEntries(Object.entries(all).map(([name,holes])=>
++  [name,holes.map((h,i)=>h&&fits(h.line,LENGTHS[name]?.[i])?h:null)]));
++export async function loadCourses(){try{mapped=checked(await (await fetch('courses.json')).json());}catch{}}
+ export const shapes=(name,i)=>mapped[name]?.[i];
+ export function applyMap(c){
+   mapped[c?.name]?.forEach((h,i)=>{
+-    const t=c.holes[i]??={par:h.par||4};
++    const t=c.holes[i]??={par:h?.par||4};
++    if(!h){
++      // Only a downloaded map saves a green outline, so this is a wrong hole saved earlier. Hand-marked points stay
++      if(t.green){delete t.tee;delete t.middle;delete t.green;}
++      return;
++    }
+     t.tee=h.tee;t.middle=h.middle;t.green=h.green;delete t.front;delete t.back;
+   });
  }
+diff --git a/docs/js/geo.js b/docs/js/geo.js
+index 2474f81..397171c 100644
+--- a/docs/js/geo.js
++++ b/docs/js/geo.js
+@@ -24,3 +24,15 @@ export function parseCoords(text){
+   if(!m||Math.abs(m[1])>90||Math.abs(m[2])>180)return null;
+   return {lat:+m[1],lon:+m[2]};
+ }
++
++// Length of a hole along the line it is played
++export const lineLength=line=>line.slice(1).reduce((a,[lat,lon],i)=>a+metres({lat:line[i][0],lon:line[i][1]},{lat,lon}),0);
++// Is a downloaded hole about as long as the scorecard says? Courses with no lengths listed always pass
++export const fits=(line,length)=>!length||(lineLength(line)>length*.7&&lineLength(line)<length*1.3);
++
++// Positions to map picture coordinates, and back again
++export function world(p){
++  const s=Math.sin(p.lat*Math.PI/180);
++  return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};
++}
++export const fromWorld=({x,y})=>({lat:Math.atan(Math.sinh(Math.PI*(1-2*y/256)))*180/Math.PI,lon:x/256*360-180});
+diff --git a/docs/js/map.js b/docs/js/map.js
+index 0cfd198..320a90b 100644
+--- a/docs/js/map.js
++++ b/docs/js/map.js
+@@ -1,27 +1,39 @@
+ // Aerial or drawn view of the current hole, turned so the green is always at the top
+-import {metres} from './geo.js';
++import {metres,world,fromWorld} from './geo.js';
+ import {drawHole,flag} from './art.js';
+ import {source,photoFailed,hasMapTiler,LOGO} from './imagery.js';
+ const tiles=new Map();
+ // Opens on MapTiler's photo when there is a key, otherwise on the drawn map. ◐ switches until reopened
+ let style=hasMapTiler?'photo':'drawn';
+ let again=null;
+-// How far the person has zoomed and dragged. Starts again on each new hole
+-const view={hole:'',zoom:1,x:0,y:0};
++// Turns screen positions into places and back, as of the last drawing
++let onScreen=null;
++// How far the person has zoomed and dragged, and their lay-up point. Starts again on each new hole
++const view={hole:'',zoom:1,x:0,y:0,layup:null};
+ function zoomAt(cv,k,cx,cy){
+   const zoom=Math.max(.6,Math.min(6,view.zoom*k)), by=zoom/view.zoom, ax=cv.width/2+view.x, ay=cv.height*.38+view.y;
+   view.x=cx+(ax-cx)*by-cv.width/2;view.y=cy+(ay-cy)*by-cv.height*.38;view.zoom=zoom;
+ }
+-// Pinch or use the buttons to zoom, drag with one finger to look around
++// A tap puts the lay-up point there. Tapping the point again takes it away
++function aim([x,y],ratio){
++  if(!onScreen)return;
++  const old=view.layup&&onScreen.screen(view.layup);
++  view.layup=old&&Math.hypot(x-old[0],y-old[1])<28*ratio?null:onScreen.place(x,y);
++}
++// Tap for a lay-up point, pinch or use the buttons to zoom, drag with one finger to look around
+ function controls(cv){
+   const down=new Map(), ratio=()=>cv.width/cv.clientWidth;
+   const at=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*ratio(),(e.clientY-r.top)*ratio()];};
+-  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down.set(e.pointerId,at(e));};
+-  cv.onpointerup=cv.onpointercancel=e=>down.delete(e.pointerId);
++  // Where the finger landed, for as long as it can still count as a tap
++  let tap=null;
++  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down.set(e.pointerId,at(e));tap=down.size===1?at(e):null;};
++  cv.onpointerup=e=>{down.delete(e.pointerId);if(tap){tap=null;aim(at(e),ratio());again();}};
++  cv.onpointercancel=e=>{down.delete(e.pointerId);tap=null;};
+   cv.onpointermove=e=>{
+     const old=down.get(e.pointerId);if(!old)return;
+     const now=at(e), other=[...down].find(([id])=>id!==e.pointerId)?.[1];
+     down.set(e.pointerId,now);
++    if(tap&&Math.hypot(now[0]-tap[0],now[1]-tap[1])>10*ratio())tap=null;
+     if(other){
+       const was=Math.hypot(old[0]-other[0],old[1]-other[1]), is=Math.hypot(now[0]-other[0],now[1]-other[1]);
+       if(was&&is)zoomAt(cv,is/was,(now[0]+other[0])/2,(now[1]+other[1])/2);
+@@ -36,7 +48,6 @@ function controls(cv){
+     again();
+   };
+ }
+-const world=p=>{const s=Math.sin(p.lat*Math.PI/180);return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};};
+ function tile(url){
+   let img=tiles.get(url);
+   if(!img){
+@@ -55,11 +66,11 @@ export function drawMap(cv,h,fix,d){
+   const dpr=Math.min(devicePixelRatio||1,2), W=Math.round(cv.clientWidth*dpr), H=Math.round(cv.clientHeight*dpr);
+   if(!W||!H||!h.tee||!h.middle)return;
+   const name=`${h.middle?.lat},${h.middle?.lon}`;
+-  if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;}
++  if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;view.layup=null;}
+   // Only follow the player while they are on this hole
+   const on=fix&&metres(fix,h.middle)<metres(h.tee,h.middle)+120;
+   const from=on?fix:h.tee;
+-  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,style,!!d?.line].join();
++  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line].join();
+   if(cv.dataset.key===key)return;
+   cv.dataset.key=key;cv.width=W;cv.height=H;
+   const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
+@@ -69,6 +80,8 @@ export function drawMap(cv,h,fix,d){
+   const turn=-Math.PI/2-Math.atan2(m.y-f.y,m.x-f.x), c=Math.cos(turn), s=Math.sin(turn);
+   const ax=W/2+view.x, ay=H*.38+view.y;
+   const screen=p=>{const q=world(p),x=(q.x-m.x)*scale,y=(q.y-m.y)*scale;return [ax+x*c-y*s,ay+x*s+y*c];};
++  const place=(x,y)=>{const dx=x-ax,dy=y-ay;return fromWorld({x:m.x+(dx*c+dy*s)/scale,y:m.y+(dy*c-dx*s)/scale});};
++  onScreen={screen,place};
+   // Course files made before the drawn map have no shapes, so they stay on satellite
+   const drawn=style==='drawn'&&!!d?.line;
+   const credit=cv.parentElement.querySelector('.credit');
+@@ -96,8 +109,23 @@ export function drawMap(cv,h,fix,d){
+   g.setTransform(1,0,0,1,0,0);g.filter='none';g.lineWidth=2*dpr;g.strokeStyle='#fff';
+   const path=pts=>{g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...screen(p)));g.stroke();};
+   if(h.green&&!drawn)path(h.green.map(([lat,lon])=>({lat,lon})));
+-  path([from,h.middle]);
++  const layup=view.layup;
++  path(layup?[from,layup,h.middle]:[from,h.middle]);
+   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
+   flag(g,...screen(h.middle),dpr);
+   dot(from,7,on?'#2f8cff':'#fff');
++  if(!layup)return;
++  dot(layup,8,'#ffd100');
++  g.font=`700 ${14*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
++  // The distance for each part of the shot, written halfway along its line
++  const label=(a,b,back,ink)=>{
++    const [x1,y1]=screen(a),[x2,y2]=screen(b),text=`${Math.round(metres(a,b))} m`;
++    const w=g.measureText(text).width+16*dpr,t=24*dpr;
++    // On a very short part it sits beside the line, so the points stay visible
++    const x=(x1+x2)/2+(Math.hypot(x2-x1,y2-y1)<50*dpr?w/2+12*dpr:0),y=(y1+y2)/2;
++    g.beginPath();g.rect(x-w/2,y-t/2,w,t);g.fillStyle=back;g.fill();g.stroke();
++    g.fillStyle=ink;g.fillText(text,x,y);
++  };
++  label(from,layup,'#ffd100','#000');
++  label(layup,h.middle,'rgba(3,13,11,.85)','#fff');
+ }
+diff --git a/docs/js/views/play.js b/docs/js/views/play.js
+index d378549..372deb6 100644
+--- a/docs/js/views/play.js
++++ b/docs/js/views/play.js
+@@ -3,7 +3,7 @@ import {S,hole,course} from '../state.js';
+ export function playView(){
+   const h=hole(), n=S.scores[S.hole]??h.par;
+   const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
+-  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Satellite view of this hole"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<p class="nomap">No hole map for this course yet</p>'}
++  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
+       <div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>
+       <div id="gps" class="gps" role="status"></div>
+       <button class="link" data-a="report">Distance looks wrong</button></section>
+diff --git a/docs/sw.js b/docs/sw.js
+index 40f8c44..d8e5df6 100644
+--- a/docs/sw.js
++++ b/docs/sw.js
+@@ -1,4 +1,4 @@
+-const C='golf-v28',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json'];
++const C='golf-v29',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json'];
+ self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
+ self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+ // Fresh copy when signal is good, saved copy after 2.5s or when offline
+diff --git a/tests/course.test.mjs b/tests/course.test.mjs
+new file mode 100644
+index 0000000..e56b7f8
+--- /dev/null
++++ b/tests/course.test.mjs
+@@ -0,0 +1,35 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {world,fromWorld,fits} from '../docs/js/geo.js';
++import {checked,loadCourses,applyMap} from '../docs/js/coursedata.js';
++import {LENGTHS} from '../docs/js/clubs.js';
++
++const WINDSOR='Windsor Park Golf Course';
++// A straight hole running north, about this many metres long
++const hole=m=>({par:3,tee:{lat:-29.8,lon:31},middle:{lat:-29.8+m/111195,lon:31},green:[[0,0]],line:[[-29.8,31],[-29.8+m/111195,31]]});
++
++test('a short mashie hole is not taken for a full hole',()=>{
++  const [first,second]=checked({[WINDSOR]:[hole(71),hole(420)]})[WINDSOR];
++  assert.equal(first,null);
++  assert.equal(second.line.length,2);
++});
++test('courses with no scorecard lengths are left as they are',()=>{
++  assert.ok(checked({Other:[hole(71)]}).Other[0]);
++});
++test('the saved Windsor back nine matches the scorecard',()=>{
++  const saved=JSON.parse(readFileSync(new URL('../docs/courses.json',import.meta.url)))[WINDSOR];
++  for(let i=9;i<18;i++)assert.ok(fits(saved[i].line,LENGTHS[WINDSOR][i]),`hole ${i+1}`);
++});
++test('a wrong hole saved earlier is cleared, hand-marked points stay',async()=>{
++  globalThis.fetch=async()=>({json:async()=>({[WINDSOR]:[hole(71),hole(86)]})});
++  await loadCourses();
++  const marked={lat:-29.81,lon:31.02};
++  const c={name:WINDSOR,holes:[{par:4,tee:marked,middle:marked,green:[[0,0]]},{par:5,tee:marked,middle:marked}]};
++  applyMap(c);
++  assert.deepEqual(c.holes,[{par:4},{par:5,tee:marked,middle:marked}]);
++});
++test('a tapped spot on the map converts back to the same place',()=>{
++  const p={lat:-29.8123,lon:31.0261},q=fromWorld(world(p));
++  assert.ok(Math.abs(q.lat-p.lat)<1e-9&&Math.abs(q.lon-p.lon)<1e-9);
++});
+diff --git a/tools/get-courses.mjs b/tools/get-courses.mjs
+index 1aa8dc2..af5265f 100644
+--- a/tools/get-courses.mjs
++++ b/tools/get-courses.mjs
+@@ -1,6 +1,8 @@
+ // Downloads the hole maps for our courses into docs/courses.json. Run: node tools/get-courses.mjs
+ import {writeFileSync} from 'node:fs';
+ import {addTrees} from './trees.mjs';
++import {LENGTHS} from '../docs/js/clubs.js';
++import {fits,lineLength} from '../docs/js/geo.js';
+ const BOX='-30.15,30.80,-29.70,31.15';
+ const WANT={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i,
+   'Windsor Park Golf Course':/windsor/i,'Amanzimtoti Country Club':/amanzimtoti/i};
+@@ -41,42 +43,51 @@ const greens=all.filter(e=>e.tags?.golf==='green'&&e.geometry);
+ const out={};
+ for(const [name,match] of Object.entries(WANT)){
+   const c=all.find(e=>e.tags?.leisure==='golf_course'&&e.bounds&&match.test(e.tags.name||''));
+-  const holes=[];
+-  for(const h of c?all.filter(e=>e.tags?.golf==='hole'&&e.geometry&&inside(e.geometry[0],c.bounds)):[]){
++  const holes=[], card=LENGTHS[name];
++  // A club can also have a short course using the same hole numbers, so the closest to the scorecard goes first
++  const line=h=>h.geometry.map(p=>[p.lat,p.lon]);
++  const miss=h=>card?Math.abs(lineLength(line(h))-card[h.tags.ref-1]):0;
++  const ways=c?all.filter(e=>e.tags?.golf==='hole'&&e.geometry&&inside(e.geometry[0],c.bounds)&&e.tags.ref>=1&&e.tags.ref<=18):[];
++  for(const h of ways.sort((a,b)=>miss(a)-miss(b))){
+     const i=+h.tags.ref-1, end=h.geometry.at(-1);
+-    if(!(i>=0&&i<18)||holes[i])continue;
++    if(!Number.isInteger(i)||holes[i]||!fits(line(h),card?.[i]))continue;
+     const g=greens.map(g=>({g,d:gap(centre(g.geometry),end)})).sort((a,b)=>a.d-b.d)[0];
+     const near=g&&g.d<60?g.g.geometry:null;
+     holes[i]={par:+h.tags.par||null,tee:point(h.geometry[0]),middle:near?centre(near):point(end),green:near?near.map(p=>[p.lat,p.lon]):null,
+-      line:h.geometry.map(p=>[p.lat,p.lon]),fairway:[],bunker:[],teebox:[],water:[],stream:[],wood:[],trees:[]};
++      line:line(h),fairway:[],bunker:[],teebox:[],water:[],stream:[],wood:[],trees:[]};
+   }
+-  const count=holes.filter(Boolean).length;
+-  if(count===18){
++  const real=holes.filter(Boolean), count=real.length;
++  // With scorecard lengths to check against, a course with some holes unmapped is still worth saving
++  const keep=count===18||(!!card&&count>=9);
++  if(keep){
+     // Fairways, bunkers and tee boxes belong to whichever hole they sit closest to
+     for(const e of all){
+       const kind={fairway:'fairway',bunker:'bunker',tee:'teebox'}[e.tags?.golf];
+       if(kind)for(const o of outlines(e)){
+-        const d=holes.map(h=>o.reduce((a,p)=>a+off(p,h.line),0)/o.length), i=d.indexOf(Math.min(...d));
+-        if(d[i]<60)holes[i][kind].push(o);
++        const d=real.map(h=>o.reduce((a,p)=>a+off(p,h.line),0)/o.length), i=d.indexOf(Math.min(...d));
++        if(d[i]<60)real[i][kind].push(o);
+       }
+     }
+     // Water and trees can be shared between holes
+     for(const e of [...all,...land]){
+       const t=e.tags||{};
+-      if(t.natural==='tree'){const p=[+e.lat.toFixed(6),+e.lon.toFixed(6)];for(const h of holes)if(off(p,h.line)<60)h.trees.push(p);continue;}
++      if(t.natural==='tree'){const p=[+e.lat.toFixed(6),+e.lon.toFixed(6)];for(const h of real)if(off(p,h.line)<60)h.trees.push(p);continue;}
+       const kind=t.natural==='water'||/water_hazard/.test(t.golf||'')?'water':t.waterway?'stream':t.natural==='wood'||t.landuse==='forest'?'wood':null;
+-      if(kind)for(const o of outlines(e))for(const h of holes)if(o.some(p=>off(p,h.line)<80))h[kind].push(o);
++      if(kind)for(const o of outlines(e))for(const h of real)if(o.some(p=>off(p,h.line)<80))h[kind].push(o);
+     }
+   }
+-  const n=k=>holes.filter(h=>h?.[k]?.length).length;
+-  console.log(`${name}: ${count} holes, ${holes.filter(h=>h?.green).length} green outlines`);
+-  console.log(`  holes with: fairway ${n('fairway')}, bunkers ${n('bunker')}, tee boxes ${n('teebox')}, water ${holes.filter(h=>h?.water?.length||h?.stream?.length).length}, trees ${holes.filter(h=>h?.wood?.length||h?.trees?.length).length}`);
+-  if(count===18){
++  const n=k=>real.filter(h=>h[k].length).length;
++  console.log(`${name}: ${count} holes, ${real.filter(h=>h.green).length} green outlines`);
++  console.log(`  holes with: fairway ${n('fairway')}, bunkers ${n('bunker')}, tee boxes ${n('teebox')}, water ${real.filter(h=>h.water.length||h.stream.length).length}, trees ${real.filter(h=>h.wood.length||h.trees.length).length}`);
++  if(keep){
+     console.log('  Reading the satellite pictures for trees, this takes a minute...');
+-    const missed=await addTrees(holes,off);
+-    console.log(`  tree patches found: ${holes.reduce((a,h)=>a+h.canopy.length,0)}${missed?` (${missed} spots had no picture)`:''}`);
++    const missed=await addTrees(real,off);
++    console.log(`  tree patches found: ${real.reduce((a,h)=>a+h.canopy.length,0)}${missed?` (${missed} spots had no picture)`:''}`);
+   }
+-  if(count===18)out[name]=holes; else console.log('  Not saved, it needs all 18 holes');
++  if(!keep){console.log('  Not saved, it needs all 18 holes');continue;}
++  out[name]=Array.from({length:18},(_,i)=>holes[i]||null);
++  const gaps=out[name].flatMap((h,i)=>h?[]:i+1);
++  if(gaps.length)console.log(`  No map that matches the scorecard for holes ${gaps.join(' ')}. Set those up in the app`);
+ }
+ if(!Object.keys(out).length){console.log('Nothing saved.');process.exit(1);}
+ writeFileSync(new URL('../docs/courses.json',import.meta.url),JSON.stringify(out));
