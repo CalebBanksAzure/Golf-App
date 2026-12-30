@@ -85,9 +85,9 @@ export function drawHole(g,d,screen,m,W,H,turn){
   for(const o of d.stream){run(o);edge('rgba(150,136,100,.55)',4.5);run(o);edge('#2c474a',2.6);}
   for(const o of d.fairway){shape(o);edge('rgba(112,136,66,.55)',5);edge('rgba(112,136,66,.8)',2.2);fill(paint(turf(126,158,74,18,14)));stripes(o,7,.1);}
   for(const o of d.teebox){shape(o);edge('rgba(55,75,35,.5)',1.6);fill(paint(turf(122,148,76,14,16)));stripes(o,2.5,.08);}
-  if(d.green){
-    shape(d.green);edge('rgba(116,142,70,.65)',7);edge('#7c9a4e',3.4);fill(paint(turf(150,184,94,10,10)));
-    stripes(d.green,2.5,.05,true);
+  for(const o of [d.also,d.green])if(o){
+    shape(o);edge('rgba(116,142,70,.65)',7);edge('#7c9a4e',3.4);fill(paint(turf(150,184,94,10,10)));
+    stripes(o,2.5,.05,true);
   }
   for(const o of d.bunker){
     shape(o);edge('rgba(70,88,40,.75)',1.8);edge('#a8966c',.7);fill(paint(turf(211,194,150,22,30)));
@@ -109,4 +109,13 @@ export function drawHole(g,d,screen,m,W,H,turn){
       if(g.isPointInPath(...screen({lat:a,lon:b})))add([a,b],7.5);
   }
   for(const [x,y,s,kind] of trees.sort((a,b)=>a[1]-b[1]))g.drawImage(sprite(kind),x-s/2,y-s/2,s,s);
+}
+// A tee box as on the course: a neat mown square with a red marker at each side
+export function teeMarkers(g,[x,y],[tx,ty],m,dpr){
+  const half=Math.max(5*m,15*dpr), r=Math.max(1.1*m,5.5*dpr);
+  g.save();g.translate(x,y);g.rotate(Math.atan2(ty-y,tx-x)+Math.PI/2);
+  g.fillStyle='#a9cf6a';g.strokeStyle='#fff';g.lineWidth=2*dpr;
+  g.fillRect(-half,-half*.7,half*2,half*1.4);g.strokeRect(-half,-half*.7,half*2,half*1.4);
+  for(const side of [-1,1]){g.beginPath();g.arc(side*half*.72,0,r,0,7);g.fillStyle='#ff2d20';g.fill();g.stroke();}
+  g.restore();
 }

@@ -20,6 +20,8 @@ S.courses.forEach(applyPars);
 // Save a marked point. A green that is played twice is saved for both holes
 export function setPoint(c,i,k,p){
   c.holes[i][k]=p;
+  // A tee marked by hand is kept over the downloaded one
+  if(k==='tee')c.holes[i].ownTee=true;
   if(TWICE.includes(c.name)&&GREEN.includes(k)&&c.holes[(i+9)%18])c.holes[(i+9)%18][k]=p;
 }
 export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{alert('Could not save on this phone');}};
@@ -39,6 +41,6 @@ export const holeRange=(from,to,count)=>Array.from({length:(to-from+count)%count
 export function walking(){
   const c=S.courses[S.c], tee=S.toTee&&c?.holes[S.hole]?.tee; if(!tee)return null;
   const prev=S.play[S.play.indexOf(S.hole)-1];
-  return {walk:true,prev,tee:c.holes[prev]?.middle||tee,middle:tee};
+  return {walk:true,prev,tee:c.holes[prev]?.middle||tee,middle:tee,flag:c.holes[S.hole].middle};
 }
 export const $=s=>document.querySelector(s);

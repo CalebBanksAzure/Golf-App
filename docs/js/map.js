@@ -1,6 +1,6 @@
 // Aerial or drawn view of the current hole, turned so the green is always at the top
 import {metres,world,fromWorld} from './geo.js';
-import {drawHole,flag} from './art.js';
+import {drawHole,flag,teeMarkers} from './art.js';
 import {source,photoFailed,hasMapTiler,LOGO} from './imagery.js';
 const tiles=new Map();
 // Opens on MapTiler's photo when there is a key, otherwise on the drawn map. ◐ switches until reopened
@@ -70,15 +70,27 @@ export function drawMap(cv,h,fix,d){
   // Only follow the player while they are on this hole
   const on=fix&&(h.walk||metres(fix,h.middle)<metres(h.tee,h.middle)+120);
   const from=on?fix:h.tee;
-  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line,!!h.walk].join();
+  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line,!!h.walk,h.flag?.lat].join();
   if(cv.dataset.key===key)return;
   cv.dataset.key=key;cv.width=W;cv.height=H;
   const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
+  // Walking to a tee keeps the same way up as the hole itself: its green at the top, its tee near the bottom
+  const up=h.walk&&h.flag;
+  const m2=up?world(h.flag):m, f2=up?world(h.middle):f;
   // Never zoom in closer than about 70 m, or the picture turns to mush
   const min=70/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256);
-  const scale=H*.5/Math.max(Math.hypot(m.x-f.x,m.y-f.y),min)*view.zoom;
-  const turn=-Math.PI/2-Math.atan2(m.y-f.y,m.x-f.x), c=Math.cos(turn), s=Math.sin(turn);
-  const ax=W/2+view.x, ay=H*.38+view.y;
+  const length=Math.max(Math.hypot(m2.x-f2.x,m2.y-f2.y),min);
+  let scale=H*(up?.45:.5)/length*view.zoom;
+  const turn=-Math.PI/2-Math.atan2(m2.y-f2.y,m2.x-f2.x), c=Math.cos(turn), s=Math.sin(turn);
+  let ax=W/2+view.x, ay=H*.38+view.y;
+  if(up){
+    // Hold the tee still, and zoom out until the player is on the screen too
+    const dx=f.x-f2.x, dy=f.y-f2.y, px=dx*c-dy*s, py=dx*s+dy*c, ty=H*.65;
+    for(let n=0;n<20&&(Math.abs(px*scale)>W*.4||ty+py*scale>H*.92||ty+py*scale<H*.08);n++)scale*=.85;
+    // m is where the screen is anchored: move from the tee to it
+    const tx=(f2.x-m.x)*scale, tz=(f2.y-m.y)*scale;
+    ax-=tx*c-tz*s; ay=ty+view.y-(tx*s+tz*c);
+  }
   const screen=p=>{const q=world(p),x=(q.x-m.x)*scale,y=(q.y-m.y)*scale;return [ax+x*c-y*s,ay+x*s+y*c];};
   const place=(x,y)=>{const dx=x-ax,dy=y-ay;return fromWorld({x:m.x+(dx*c+dy*s)/scale,y:m.y+(dy*c-dx*s)/scale});};
   onScreen={screen,place};
@@ -107,16 +119,29 @@ export function drawMap(cv,h,fix,d){
     }
   }
   g.setTransform(1,0,0,1,0,0);g.filter='none';g.lineWidth=2*dpr;g.strokeStyle='#fff';
+  // Drawn map only: the tee being walked to, or the tee of this hole, facing down the fairway
+  const tee=drawn&&(h.walk?h.middle:h.tee);
+  if(tee){
+    const down=d.line[1];
+    teeMarkers(g,screen(tee),screen({lat:down[0],lon:down[1]}),scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),dpr);
+    g.lineWidth=2*dpr;g.strokeStyle='#fff';
+  }
   const path=pts=>{g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...screen(p)));g.stroke();};
   if(h.green&&!drawn)path(h.green.map(([lat,lon])=>({lat,lon})));
   const layup=view.layup;
   path(layup?[from,layup,h.middle]:[from,h.middle]);
   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
-  if(h.walk){
+  if(up)flag(g,...screen(h.flag),dpr);
+  if(h.walk&&drawn){
+    // The label sits above the box, so both markers stay visible
+    const [x,y]=screen(h.middle);
+    g.beginPath();g.arc(x,y-30*dpr,11*dpr,0,7);g.fillStyle='#ffd100';g.fill();g.stroke();
+    g.fillStyle='#000';g.font=`800 ${13*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('T',x,y-30*dpr);
+  }else if(h.walk){
     // The next tee gets a yellow T instead of the flag
     dot(h.middle,11,'#ffd100');g.fillStyle='#000';g.font=`800 ${13*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('T',...screen(h.middle));
   }else flag(g,...screen(h.middle),dpr);
-  dot(from,7,on?'#2f8cff':'#fff');
+  if(on||!drawn)dot(from,7,on?'#2f8cff':'#fff');
   if(!layup)return;
   dot(layup,8,'#ffd100');
   g.font=`700 ${14*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';

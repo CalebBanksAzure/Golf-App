@@ -32,6 +32,13 @@ export const dist=k=>{
   return h[k]?Math.round(metres(f,h[k])):'–';
 };
 
+// Walking to a tee shows the hole just played and the one coming up
+function both(a,b){
+  if(!a||!b)return b||a;
+  const d={...b,also:a.green};
+  for(const k of ['fairway','bunker','teebox','water','stream','wood','trees','canopy'])d[k]=[...(a[k]||[]),...(b[k]||[])];
+  return d;
+}
 export function live(){
   const g=$('#gps'); if(!g)return;
   const {fix,marking,err}=gps;
@@ -39,7 +46,7 @@ export function live(){
   g.textContent=marking?`Stand still. ${marking.samples.length} good readings`:err||(!fix?'Searching for GPS':age>=20?`GPS is ${age}s old`:`GPS within ${Math.round(fix.acc)} m`);
   g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
   const w=walking(), here=fix&&age<20?fix:null;
-  if($('#map'))drawMap($('#map'),w||hole(),here,shapes(course().name,w?w.prev:S.hole));
+  if($('#map'))drawMap($('#map'),w||hole(),here,w?both(shapes(course().name,w.prev),shapes(course().name,S.hole)):shapes(course().name,S.hole));
   if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
   if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
 }
