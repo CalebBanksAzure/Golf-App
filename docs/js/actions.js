@@ -10,7 +10,7 @@ export function paste(k){
 }
 
 
-export function go(i){S.hole=i;save();render();}
+export function go(i){S.hole=i;S.toTee=false;save();render();}
 // Previous or next hole. Setup covers the whole course, Play only the match holes
 export function step(d){
   const list=ui.view==='setup'?holeRange(1,course().count||course().holes.length,course().count||course().holes.length):S.play;
@@ -28,16 +28,20 @@ export function startMatch(){
   while(course().holes.length<count)course().holes.push({par:4});
   course().count=count;
   applyPars(course());
-  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};ui.view='play';save();render();
+  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';save();render();
 }
 export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
-export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();}else step(1);}
+export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();return;}
+  step(1);
+  if(hole().tee){S.toTee=true;save();render();}
+}
+export function arrived(){S.toTee=false;save();render();}
 export function finish(){
   if(!confirm('Save this round and start a new one?'))return;
   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
   const played=Object.keys(S.scores).length;
   ui.held=S.rounds.length-1; ui.view=played?'hna':'home';
-  S.scores={};S.play=[];S.hole=0;save();render();
+  S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();
 }
 export function report(){
   const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;

@@ -68,9 +68,9 @@ export function drawMap(cv,h,fix,d){
   const name=`${h.middle?.lat},${h.middle?.lon}`;
   if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;view.layup=null;}
   // Only follow the player while they are on this hole
-  const on=fix&&metres(fix,h.middle)<metres(h.tee,h.middle)+120;
+  const on=fix&&(h.walk||metres(fix,h.middle)<metres(h.tee,h.middle)+120);
   const from=on?fix:h.tee;
-  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line].join();
+  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line,!!h.walk].join();
   if(cv.dataset.key===key)return;
   cv.dataset.key=key;cv.width=W;cv.height=H;
   const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
@@ -112,7 +112,10 @@ export function drawMap(cv,h,fix,d){
   const layup=view.layup;
   path(layup?[from,layup,h.middle]:[from,h.middle]);
   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
-  flag(g,...screen(h.middle),dpr);
+  if(h.walk){
+    // The next tee gets a yellow T instead of the flag
+    dot(h.middle,11,'#ffd100');g.fillStyle='#000';g.font=`800 ${13*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('T',...screen(h.middle));
+  }else flag(g,...screen(h.middle),dpr);
   dot(from,7,on?'#2f8cff':'#fff');
   if(!layup)return;
   dot(layup,8,'#ffd100');

@@ -1,4 +1,4 @@
-import {$,S,ui,course} from './state.js';
+import {$,S,ui,course,walking} from './state.js';
 import {live} from './gps.js';
 import {applyMap} from './coursedata.js';
 import {nav} from './views/shared.js';
@@ -26,5 +26,6 @@ export function render(){
   if(ui.view==='match'){paint(back,matchView(),'');return;}
   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
   applyMap(course());
-  paint(ui.view==='home'?'':back,views[ui.view](),nav()); live();
+  const top=ui.view==='play'&&walking()?back.replace('</header>','<button class="back arrived" data-a="arrived">Switch to hole</button></header>'):back;
+  paint(ui.view==='home'?'':top,views[ui.view](),nav()); live();
 }

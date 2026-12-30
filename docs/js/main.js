@@ -1,9 +1,9 @@
 import {$,S,ui,hole,save} from './state.js';
 import {results,favRows} from './views/match.js';
-import {gps,startGps,live,mark,watchTees} from './gps.js';
+import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
 import {render} from './render.js';
 import {loadCourses} from './coursedata.js';
-import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,addCourse,copyCard} from './actions.js';
+import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,copyCard} from './actions.js';
 
 // Lets iPhones show the pressed state the moment a finger lands
 document.addEventListener('touchstart',()=>{},{passive:true});
@@ -20,7 +20,7 @@ let lock=null;
 async function awake(){try{lock=await navigator.wakeLock?.request('screen');}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){gps.fix=null;startGps();awake();live();}});
 document.addEventListener('click',()=>{if(!lock||lock.released)awake();});
-setInterval(live,1000);
+setInterval(()=>{if(atTee()){navigator.vibrate?.(30);arrived();}else live();},1000);
 
 app.addEventListener('click',e=>{
   const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e]'); if(!t||gps.marking)return;
@@ -33,7 +33,7 @@ app.addEventListener('click',e=>{
   else if(d.f)favourite(t);
   else if(d.o){ui.pick=d.o;render();}
   else if(d.h){ui.view='play';go(+d.h);}
-  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
+  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,arrived,finish,report,backup,restore,
     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
     saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},

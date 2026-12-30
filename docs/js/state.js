@@ -2,7 +2,7 @@
 import {PARS,TWICE} from './clubs.js';
 const KEY='golf1';
 export const POINTS=['tee','front','middle','back'];
-export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
+export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
 export const ui={view:'home'};
 const GREEN=['front','middle','back'];
@@ -35,4 +35,10 @@ export const roundStats=()=>S.rounds.flatMap((r,i)=>{
 });
 // Hole numbers (from 0) for a match; "from 10 to 9" wraps round the whole course
 export const holeRange=(from,to,count)=>Array.from({length:(to-from+count)%count+1},(_,i)=>(from-1+i)%count);
+// While walking to the next tee, the map and distance point at it instead of the green
+export function walking(){
+  const c=S.courses[S.c], tee=S.toTee&&c?.holes[S.hole]?.tee; if(!tee)return null;
+  const prev=S.play[S.play.indexOf(S.hole)-1];
+  return {walk:true,prev,tee:c.holes[prev]?.middle||tee,middle:tee};
+}
 export const $=s=>document.querySelector(s);

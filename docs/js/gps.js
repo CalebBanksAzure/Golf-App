@@ -1,5 +1,5 @@
 import {metres,smooth,average} from './geo.js';
-import {$,S,ui,hole,course,save,setPoint} from './state.js';
+import {$,S,ui,hole,course,save,setPoint,walking} from './state.js';
 import {drawMap} from './map.js';
 import {shapes} from './coursedata.js';
 
@@ -38,8 +38,10 @@ export function live(){
   const age=fix?Math.round((Date.now()-fix.t)/1000):0;
   g.textContent=marking?`Stand still. ${marking.samples.length} good readings`:err||(!fix?'Searching for GPS':age>=20?`GPS is ${age}s old`:`GPS within ${Math.round(fix.acc)} m`);
   g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
-  if($('#map'))drawMap($('#map'),hole(),fix&&age<20?fix:null,shapes(course().name,S.hole));
-  if($('#mid')){$('#mid').textContent=dist('middle');$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
+  const w=walking(), here=fix&&age<20?fix:null;
+  if($('#map'))drawMap($('#map'),w||hole(),here,shapes(course().name,w?w.prev:S.hole));
+  if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
+  if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
 }
 
 export function mark(k,done){
@@ -56,8 +58,14 @@ export function mark(k,done){
 export function watchTees(go){
   setInterval(()=>{
     const f=gps.fix;
-    if(ui.view!=='play'||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
+    if(ui.view!=='play'||S.toTee||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
     const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
     if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
   },5000);
+}
+
+// Within 20 m of the next tee, go back to measuring to the green
+export function atTee(){
+  const w=ui.view==='play'&&walking(), f=gps.fix;
+  return !!w&&!!f&&f.acc<=25&&Date.now()-f.t<20000&&metres(f,w.middle)<=20;
 }
