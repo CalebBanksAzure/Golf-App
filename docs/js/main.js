@@ -11,7 +11,7 @@ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste
 document.addEventListener('touchstart',()=>{},{passive:true});
 const app=$('#app');
 // Redraw only where the live game shows, so typing and map screens are left alone
-function redraw(changed){if(changed||(ui.view==='game'&&!ui.scanning))render();}
+function redraw(changed){if(changed||(['game','done'].includes(ui.view)&&!ui.scanning))render();}
 const failed=e=>alert(e?.message?.startsWith('That QR')?e.message:'Could not connect. Check your signal and try again.');
 async function startScan(){
   ui.scanning=true;render();
