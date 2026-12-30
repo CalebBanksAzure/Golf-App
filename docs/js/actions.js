@@ -2,6 +2,7 @@ import {S,ui,course,hole,save,holeRange,setPoint,applyPars,$} from './state.js';
 import {parseCoords} from './geo.js';
 import {gps,dist} from './gps.js';
 import {render} from './render.js';
+import {shareMatch,finishLive,leave} from './live.js';
 
 export function paste(k){
   const t=prompt('Paste the coordinates from Google Maps, e.g. -29.812345, 31.012345'); if(!t)return;
@@ -28,7 +29,7 @@ export function startMatch(){
   while(course().holes.length<count)course().holes.push({par:4});
   course().count=count;
   applyPars(course());
-  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';save();render();
+  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';shareMatch(course());save();render();
 }
 export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
 export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();return;}
@@ -37,10 +38,11 @@ export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){
 }
 export function arrived(){S.toTee=false;save();render();}
 // Drops the unfinished card. Nothing is added to past rounds
-export function endGame(){S.scores={};S.play=[];S.hole=0;S.toTee=false;ui.view='home';save();render();}
+export function endGame(){if(S.live&&!S.live.finished)leave();S.scores={};S.play=[];S.hole=0;S.toTee=false;ui.view='home';save();render();}
 export function finish(){
   if(!confirm('Save this round and start a new one?'))return;
   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
+  finishLive(S.rounds.at(-1));
   // A card with no scores has nothing to show
   ui.held=S.rounds.length-1; ui.view=Object.keys(S.scores).length?'done':'home';
   S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();

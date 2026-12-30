@@ -315,3 +315,14 @@ body::before{background:
 body::before{background:linear-gradient(rgba(14,15,17,0) 52%,rgba(14,15,17,.55) 72%,var(--bg) 96%),
   url(../sunset.jpg) 70% top/cover no-repeat,var(--bg)}
 @media (min-aspect-ratio:3/4){body::before{background:url(../sunset.jpg) center/contain no-repeat,#000}}
+
+/* Game tab: red live dot, QR code, camera and the shared card */
+.nav button{position:relative}
+.dot{position:absolute;top:7px;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:#ff4438}
+.qr{width:min(100%,300px);margin:12px auto;border-radius:14px;overflow:hidden;background:#fff}
+.qr svg{display:block;width:100%;height:auto}
+.cam{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:1px solid var(--green);background:#000}
+.versus td,.versus th{text-align:center}
+.versus .sum td{font-weight:700;color:var(--green)}
+.lead{font-size:18px;color:var(--green)}
+.versus td:last-child{font-size:inherit;font-weight:inherit}
