@@ -11,6 +11,8 @@ export function homeView(){
   <div class="duo">
     <section class="card glass tile" data-v="stats"><b>${icon('trend')} Performance</b>
       <strong>${last.length?Math.round(avg('score')):'–'}</strong><small>${last.length?`Avg score, ${over>0?'+':''}${over.toFixed(1)} to par`:'No rounds yet'}</small><em>Last 10 rounds ›</em></section>
-    <section class="card glass tile" data-v="club"><b>${icon('courses')} My Handicap</b>
-      <strong>${esc(S.hcp)}</strong><small>${esc(S.club||'Add your club')}</small><em>HNA number: ${esc(S.hna||'add in Profile')}</em></section></div>`;
+    <section class="member" data-v="club">
+      <div class="who"><b>My Handicap</b><span>${esc(S.club||'Add your club in Profile')}</span></div>
+      <div class="ball" role="img" aria-label="Handicap ${esc(S.hcp==='-'?'not set':S.hcp)}"><strong>${esc(S.hcp)}</strong></div>
+      <div class="number"><span>HNA number</span><span>${esc(S.hna||'Not added')}</span></div></section></div>`;
 }
