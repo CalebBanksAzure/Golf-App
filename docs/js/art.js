@@ -110,12 +110,11 @@ export function drawHole(g,d,screen,m,W,H,turn){
   }
   for(const [x,y,s,kind] of trees.sort((a,b)=>a[1]-b[1]))g.drawImage(sprite(kind),x-s/2,y-s/2,s,s);
 }
-// A tee box as on the course: a neat mown square with a red marker at each side
+// The two red tee markers, one at each side of the tee
 export function teeMarkers(g,[x,y],[tx,ty],m,dpr){
   const half=Math.max(5*m,15*dpr), r=Math.max(1.1*m,5.5*dpr);
   g.save();g.translate(x,y);g.rotate(Math.atan2(ty-y,tx-x)+Math.PI/2);
-  g.fillStyle='#a9cf6a';g.strokeStyle='#fff';g.lineWidth=2*dpr;
-  g.fillRect(-half,-half*.7,half*2,half*1.4);g.strokeRect(-half,-half*.7,half*2,half*1.4);
-  for(const side of [-1,1]){g.beginPath();g.arc(side*half*.72,0,r,0,7);g.fillStyle='#ff2d20';g.fill();g.stroke();}
+  g.fillStyle='#ff2d20';
+  for(const side of [-1,1]){g.beginPath();g.arc(side*half*.72,0,r,0,7);g.fill();}
   g.restore();
 }

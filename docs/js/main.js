@@ -3,7 +3,7 @@ import {results,favRows} from './views/match.js';
 import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
 import {render} from './render.js';
 import {loadCourses} from './coursedata.js';
-import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,copyCard} from './actions.js';
+import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
 
 // Lets iPhones show the pressed state the moment a finger lands
 document.addEventListener('touchstart',()=>{},{passive:true});
@@ -38,7 +38,7 @@ app.addEventListener('click',e=>{
     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
     saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},
     deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
-    toHna:()=>{ui.view='hna';render();},copyCard,
+    endGame,
     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
 });
 app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});

@@ -9,9 +9,9 @@ import {matchView} from './views/match.js';
 import {homeView} from './views/home.js';
 import {statsView,coursesView,profileView,addView,editView} from './views/pages.js';
 
-import {clubView,hnaView} from './views/club.js';
+import {clubView} from './views/club.js';
 
-const views={club:clubView,hna:hnaView,play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
+const views={club:clubView,play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
 const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
 // Only the middle area scrolls. The bottom bar sits outside it, so it never moves
 let shown='';
@@ -26,6 +26,7 @@ export function render(){
   if(ui.view==='match'){paint(back,matchView(),'');return;}
   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
   applyMap(course());
-  const top=ui.view==='play'&&walking()?back.replace('</header>','<button class="back arrived" data-a="arrived">Switch to hole</button></header>'):back;
+  const arrived=walking()?'<button class="back arrived" data-a="arrived">Switch to hole</button>':'';
+  const top=ui.view==='play'?back.replace('</header>',`<button class="back end" data-a="endGame">End game</button>${arrived}</header>`):back;
   paint(ui.view==='home'?'':top,views[ui.view](),nav()); live();
 }

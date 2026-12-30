@@ -133,7 +133,7 @@ export function drawMap(cv,h,fix,d){
   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
   if(up)flag(g,...screen(h.flag),dpr);
   if(h.walk&&drawn){
-    // The label sits above the box, so both markers stay visible
+    // The label sits above the tee, so both markers stay visible
     const [x,y]=screen(h.middle);
     g.beginPath();g.arc(x,y-30*dpr,11*dpr,0,7);g.fillStyle='#ffd100';g.fill();g.stroke();
     g.fillStyle='#000';g.font=`800 ${13*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('T',x,y-30*dpr);

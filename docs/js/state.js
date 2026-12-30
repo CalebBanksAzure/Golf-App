@@ -2,7 +2,7 @@
 import {PARS,TWICE} from './clubs.js';
 const KEY='golf1';
 export const POINTS=['tee','front','middle','back'];
-export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
+export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',favs:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
 export const ui={view:'home'};
 const GREEN=['front','middle','back'];

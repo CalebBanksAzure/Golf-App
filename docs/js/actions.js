@@ -36,11 +36,12 @@ export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){
   if(hole().tee){S.toTee=true;save();render();}
 }
 export function arrived(){S.toTee=false;save();render();}
+// Drops the unfinished card. Nothing is added to past rounds
+export function endGame(){S.scores={};S.play=[];S.hole=0;S.toTee=false;ui.view='home';save();render();}
 export function finish(){
   if(!confirm('Save this round and start a new one?'))return;
   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
-  const played=Object.keys(S.scores).length;
-  ui.held=S.rounds.length-1; ui.view=played?'hna':'home';
+  ui.view='home';
   S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();
 }
 export function report(){
@@ -58,7 +59,7 @@ export function restore(){
 export function saveName(){
   const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
   if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
-  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
+  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();ui.view='home';save();render();
 }
 export function addCourse(){
   const name=$('#name').value.trim(), count=+$('#count').value;
@@ -66,10 +67,4 @@ export function addCourse(){
   if(!Number.isInteger(count)||count<1||count>36)return alert('Use a whole number of holes from 1 to 36');
   if(S.courses.some(c=>c.name===name))return alert('That course is already saved');
   S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});applyPars(S.courses.at(-1));ui.view='courses';save();render();
-}
-export function copyCard(){
-  const r=S.rounds[ui.held];
-  const note=$('#copied');
-  navigator.clipboard?.writeText(`${r.course}, ${new Date(r.date).toLocaleDateString('en-GB')}\n`+Object.entries(r.scores).map(([h,v])=>`Hole ${+h+1}: ${v}`).join('\n')).then(()=>{note.textContent='Copied. Now open your HNA app and enter these holes.';})
-    .catch(()=>{note.textContent='Could not copy. Read the holes from the card above.';});
 }

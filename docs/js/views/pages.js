@@ -26,7 +26,6 @@ export const coursesView=()=>`<h2>Courses</h2>${S.courses.map((c,i)=>`<button cl
   <button class="go primary" data-c="-1">Add a course</button>`;
 export const profileView=()=>`<h2>Profile</h2><section class="form glass stack"><label class="field"><span>Your name</span><input id="who" value="${esc(S.name)}" maxlength="20"></label>
   <label class="field"><span>My golf club</span><input id="club" value="${esc(S.club)}" maxlength="50"></label>
-  <label class="field"><span>HNA number</span><input id="hna" value="${esc(S.hna)}" maxlength="20" inputmode="numeric"></label>
   <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
   <button class="go" data-a="saveName">Save profile</button></section>
   <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
