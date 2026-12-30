@@ -311,7 +311,7 @@ body::before{background:
 /* Wide windows: the photo fills the width instead of sitting in a box */
 @media (min-aspect-ratio:3/4){body::before{background-size:auto,cover,cover}}
 
-/* Sunset green wallpaper: keeps the flag in view on phones, the sun and flag on wide windows */
+/* Sunset green wallpaper: fills a phone; on wide windows the whole picture sits in the middle with black either side */
 body::before{background:linear-gradient(rgba(14,15,17,0) 52%,rgba(14,15,17,.55) 72%,var(--bg) 96%),
   url(../sunset.jpg) 70% top/cover no-repeat,var(--bg)}
-@media (min-aspect-ratio:3/4){body::before{background-size:auto,cover;background-position:0 0,center 25%}}
+@media (min-aspect-ratio:3/4){body::before{background:url(../sunset.jpg) center/contain no-repeat,#000}}
