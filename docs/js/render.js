@@ -28,7 +28,6 @@ export function render(){
   if(ui.view==='match'){paint(back,matchView(),nav());return;}
   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
   applyMap(course());
-  const arrived=walking()?'<button class="back arrived" data-a="arrived">Switch to hole</button>':'';
-  const top=ui.view==='play'?back.replace('</header>',`<button class="back end" data-a="endGame">End game</button>${arrived}</header>`):back;
+  const top=ui.view==='play'?back.replace('</header>',`<button class="back end" data-a="endGame">End game</button></header>`):back;
   paint(ui.view==='home'?'':top,views[ui.view](),nav()); live();
 }

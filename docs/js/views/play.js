@@ -10,5 +10,5 @@ export function playView(){
     <section class="dock glass">
       <div class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><div><h2>Hole ${S.hole+1}</h2><p class="unit">Par ${h.par}${unsure?' (not confirmed)':''}</p></div><button data-a="nxt" aria-label="Next hole">›</button></div>
       <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div><div class="score">${n}</div><p class="unit">strokes</p></div><button data-a="plus" aria-label="One more">+</button>
-        <button class="primary" data-a="save" ${w?'disabled':''}>Save &amp; next</button></div></section>`;
+        ${w?'<button class="primary" data-a="arrived">Switch to hole</button>':'<button class="primary" data-a="save">Save &amp; next</button>'}</div></section>`;
 }

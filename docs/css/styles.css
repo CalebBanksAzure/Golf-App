@@ -219,9 +219,8 @@ html,body{height:100%;overflow:hidden}
 .round .mini{width:40px;min-height:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}
 .mini .icon{width:20px;height:20px}
 .mini.danger{color:#ff6b5c}
-.back.end,.back.arrived{flex:1 1 0;min-height:44px}
+.back.end{flex:1 1 0;min-height:44px}
 .back.end{border-color:#ff3b2f;color:#ff6b5c}
-.back.arrived{border-color:var(--green);color:var(--green)}
 
 /* Premium theme: graphite black, gold and platinum */
 @font-face{font-family:Clubhouse;src:url(../fonts/clubhouse.woff2) format('woff2');font-display:swap}
@@ -237,7 +236,6 @@ button:active{transform:scale(.97);box-shadow:none;filter:brightness(1.2)}
 .screen[data-view=play] .stepper .primary{color:#17130a}
 .back{background:rgba(14,15,17,.85)}
 .back.end{border-color:#d9594c;color:#f08b80}
-.back.arrived{border-color:var(--green);color:#f0d996}
 .total,.final strong{font-family:var(--display);font-weight:400}
 
 /* Bottom bar: a floating pill, with the current tab filled in gold */
@@ -380,3 +378,6 @@ body *{font-family:var(--display)}
 /* HNA number, on the card and while typing it: a plain font so every digit is clear */
 .number span:last-child,#hna{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-synthesis-weight:auto;font-size:16px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
 #hna{font-size:20px}
+
+/* Handicap and performance numbers: the plain font, so they read clearly */
+.panel>strong,.ball strong{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-weight:700;font-synthesis-weight:auto}
