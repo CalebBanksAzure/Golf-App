@@ -1,61 +1,64 @@
+diff --git a/docs/css/styles.css b/docs/css/styles.css
+index de9039b..26b2804 100644
+--- a/docs/css/styles.css
++++ b/docs/css/styles.css
+@@ -219,9 +219,8 @@ html,body{height:100%;overflow:hidden}
+ .round .mini{width:40px;min-height:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}
+ .mini .icon{width:20px;height:20px}
+ .mini.danger{color:#ff6b5c}
+-.back.end,.back.arrived{flex:1 1 0;min-height:44px}
++.back.end{flex:1 1 0;min-height:44px}
+ .back.end{border-color:#ff3b2f;color:#ff6b5c}
+-.back.arrived{border-color:var(--green);color:var(--green)}
+ 
+ /* Premium theme: graphite black, gold and platinum */
+ @font-face{font-family:Clubhouse;src:url(../fonts/clubhouse.woff2) format('woff2');font-display:swap}
+@@ -237,7 +236,6 @@ button:active{transform:scale(.97);box-shadow:none;filter:brightness(1.2)}
+ .screen[data-view=play] .stepper .primary{color:#17130a}
+ .back{background:rgba(14,15,17,.85)}
+ .back.end{border-color:#d9594c;color:#f08b80}
+-.back.arrived{border-color:var(--green);color:#f0d996}
+ .total,.final strong{font-family:var(--display);font-weight:400}
+ 
+ /* Bottom bar: a floating pill, with the current tab filled in gold */
+@@ -380,3 +378,6 @@ body *{font-family:var(--display)}
+ /* HNA number, on the card and while typing it: a plain font so every digit is clear */
+ .number span:last-child,#hna{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-synthesis-weight:auto;font-size:16px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+ #hna{font-size:20px}
++
++/* Handicap and performance numbers: the plain font, so they read clearly */
++.panel>strong,.ball strong{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-weight:700;font-synthesis-weight:auto}
+diff --git a/docs/js/render.js b/docs/js/render.js
+index a9b575a..a01eb98 100644
+--- a/docs/js/render.js
++++ b/docs/js/render.js
+@@ -28,7 +28,6 @@ export function render(){
+   if(ui.view==='match'){paint(back,matchView(),nav());return;}
+   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
+   applyMap(course());
+-  const arrived=walking()?'<button class="back arrived" data-a="arrived">Switch to hole</button>':'';
+-  const top=ui.view==='play'?back.replace('</header>',`<button class="back end" data-a="endGame">End game</button>${arrived}</header>`):back;
++  const top=ui.view==='play'?back.replace('</header>',`<button class="back end" data-a="endGame">End game</button></header>`):back;
+   paint(ui.view==='home'?'':top,views[ui.view](),nav()); live();
+ }
+diff --git a/docs/js/views/play.js b/docs/js/views/play.js
+index a969d5c..3d0ee90 100644
+--- a/docs/js/views/play.js
++++ b/docs/js/views/play.js
+@@ -10,5 +10,5 @@ export function playView(){
+     <section class="dock glass">
+       <div class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><div><h2>Hole ${S.hole+1}</h2><p class="unit">Par ${h.par}${unsure?' (not confirmed)':''}</p></div><button data-a="nxt" aria-label="Next hole">›</button></div>
+       <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div><div class="score">${n}</div><p class="unit">strokes</p></div><button data-a="plus" aria-label="One more">+</button>
+-        <button class="primary" data-a="save" ${w?'disabled':''}>Save &amp; next</button></div></section>`;
++        ${w?'<button class="primary" data-a="arrived">Switch to hole</button>':'<button class="primary" data-a="save">Save &amp; next</button>'}</div></section>`;
+ }
 diff --git a/docs/sw.js b/docs/sw.js
-index f909dd6..8ad4772 100644
+index 8ad4772..cb84fe1 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v54',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
-+const C='golf-v55',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
+-const C='golf-v55',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
++const C='golf-v56',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
-diff --git a/tools/get-courses.mjs b/tools/get-courses.mjs
-index af5265f..1667652 100644
---- a/tools/get-courses.mjs
-+++ b/tools/get-courses.mjs
-@@ -1,11 +1,16 @@
- // Downloads the hole maps for our courses into docs/courses.json. Run: node tools/get-courses.mjs
--import {writeFileSync} from 'node:fs';
-+// For one course only: node tools/get-courses.mjs camelot
-+import {readFileSync,writeFileSync} from 'node:fs';
- import {addTrees} from './trees.mjs';
--import {LENGTHS} from '../docs/js/clubs.js';
-+import {LENGTHS,TWICE} from '../docs/js/clubs.js';
- import {fits,lineLength} from '../docs/js/geo.js';
--const BOX='-30.15,30.80,-29.70,31.15';
--const WANT={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i,
--  'Windsor Park Golf Course':/windsor/i,'Amanzimtoti Country Club':/amanzimtoti/i};
-+const BOX='-30.15,30.75,-29.70,31.15';
-+const ALL={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i,
-+  'Windsor Park Golf Course':/windsor/i,'Amanzimtoti Country Club':/amanzimtoti/i,
-+  'Camelot Country Club':/camelot/i};
-+const only=(process.argv[2]||'').toLowerCase();
-+const WANT=Object.fromEntries(Object.entries(ALL).filter(([name])=>name.toLowerCase().includes(only)));
-+if(!Object.keys(WANT).length){console.log(`No course in the list is called ${only}.`);process.exit(1);}
- async function ask(query){
-   for(let go=1;;go++){
-     const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',
-@@ -58,7 +63,7 @@ for(const [name,match] of Object.entries(WANT)){
-   }
-   const real=holes.filter(Boolean), count=real.length;
-   // With scorecard lengths to check against, a course with some holes unmapped is still worth saving
--  const keep=count===18||(!!card&&count>=9);
-+  const keep=count===18||((!!card||TWICE.includes(name))&&count>=9);
-   if(keep){
-     // Fairways, bunkers and tee boxes belong to whichever hole they sit closest to
-     for(const e of all){
-@@ -85,10 +90,13 @@ for(const [name,match] of Object.entries(WANT)){
-     console.log(`  tree patches found: ${real.reduce((a,h)=>a+h.canopy.length,0)}${missed?` (${missed} spots had no picture)`:''}`);
-   }
-   if(!keep){console.log('  Not saved, it needs all 18 holes');continue;}
--  out[name]=Array.from({length:18},(_,i)=>holes[i]||null);
-+  // Nine greens played twice: a back nine hole with no map of its own uses the front nine one
-+  out[name]=Array.from({length:18},(_,i)=>holes[i]||(TWICE.includes(name)&&holes[i%9])||null);
-   const gaps=out[name].flatMap((h,i)=>h?[]:i+1);
-   if(gaps.length)console.log(`  No map that matches the scorecard for holes ${gaps.join(' ')}. Set those up in the app`);
- }
- if(!Object.keys(out).length){console.log('Nothing saved.');process.exit(1);}
--writeFileSync(new URL('../docs/courses.json',import.meta.url),JSON.stringify(out));
-+// Courses that were not downloaded this time keep the map they already have
-+const file=new URL('../docs/courses.json',import.meta.url);
-+writeFileSync(file,JSON.stringify({...JSON.parse(readFileSync(file,'utf8')),...out}));
- console.log('Saved to docs/courses.json');
