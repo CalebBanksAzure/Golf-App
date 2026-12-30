@@ -40,7 +40,9 @@ app.addEventListener('click',e=>{
   const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e]'); if(!t||gps.marking)return;
   const d=t.dataset;
   if(d.i)ui.held=+d.i;
-  if(d.v){stopCamera();ui.scanning=false;ui.view=d.v;ui.held=null;render();}
+  if(d.v){stopCamera();ui.scanning=false;ui.view=d.v;
+    // Play goes back to the round in progress, or starts a new one
+    if(d.v==='play'&&!(S.play.length&&S.courses[S.c])){ui.pick=null;ui.view='match';}ui.held=null;render();}
   else if(d.e){ui.draft[d.e]=Math.max(1,ui.draft[d.e]+ +d.d);t.parentElement.querySelector('b').textContent=ui.draft[d.e];}
   else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
   else if(d.c){ui.pick=S.courses[d.c]?.name;ui.view=ui.pick?'match':'add';render();}

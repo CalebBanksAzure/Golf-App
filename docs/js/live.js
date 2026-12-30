@@ -100,7 +100,9 @@ export async function sync(redraw){
     if(l.role==='guest'&&game.match&&!l.match){begin(game.match);started=true;}
     const round=l.date&&S.rounds.find(r=>r.date===l.date);
     if(round)round.others=cards();
-    if(started||JSON.stringify([l.state,l.players])!==before){save();redraw(started);}
+    const over=l.finished&&others().every(p=>p.done);
+    if(over)S.live=null;
+    if(over||started||JSON.stringify([l.state,l.players])!==before){save();redraw(started);}
   }catch{/* no signal: try again shortly */}
   finally{running=false;}
 }

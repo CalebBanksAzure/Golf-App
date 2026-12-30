@@ -35,6 +35,6 @@ export function gameView(){
   if(l.state==='joined')return `<h2>Lobby, ${n} of ${MAX}</h2>${roster()}<div class="pair">${n<MAX?button('scan','Scan another player'):''}${button('match','Start game',true)}</div>${button('leaveGame','Close lobby')}`;
   const mine={name:S.name,scores:l.finished?l.mine:S.scores}, cards=[mine,...others().map(p=>({name:p.name,scores:p.scores||{}}))];
   const done=others().filter(p=>p.done).map(p=>esc(p.name));
-  return `<h2>${esc(l.match.course)}</h2><p class="lead">${lead(cards)}</p>${sheet(l.match.play,l.match.pars,cards)}
-    ${done.length?`<p class="label">Finished: ${done.join(', ')}</p>`:''}${l.finished?button('leaveGame','Close game'):button('resume','Back to my hole',true)}`;
+  return `<h2>${esc(l.match.course)}</h2>${l.finished?`<p class="label">Your round is finished. The others are still playing.</p>${button('leaveGame','Close game',true)}`:''}<p class="lead">${lead(cards)}</p>${sheet(l.match.play,l.match.pars,cards)}
+    ${done.length?`<p class="label">Finished: ${done.join(', ')}</p>`:''}${l.finished?'':button('resume','Back to my hole',true)}`;
 }
