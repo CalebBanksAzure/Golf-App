@@ -362,3 +362,17 @@ body{font-family:var(--display);font-synthesis-weight:none}
 body *{font-family:var(--display)}
 .panel .who b{color:var(--green)}
 .nav button{font-size:12.5px}
+
+/* Home pills: Performance and Start/Resume use the same font and size as the name on the member card */
+.panel .who b,.start b,.member .who b{font:400 25px/1.2 var(--display);letter-spacing:.01em}
+.panel .who b{color:#fff}
+.panel .who span,.start small{font-size:14px}
+.panel{padding-block:clamp(14px,2.2vh,20px)}
+.start{min-height:clamp(76px,11.5vh,92px)}
+
+/* Playing screens: the phone's own font, so distances, strokes and hole numbers read at a glance */
+.screen:is([data-view=play],[data-view=card],[data-view=setup],[data-view=done]){
+  --display:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-family:var(--display);font-synthesis-weight:auto}
+.screen[data-view=play] .holebar h2,.screen:is([data-view=card],[data-view=setup],[data-view=done]) :is(h2,h3),
+.screen[data-view=play] .yards b,.screen[data-view=play] .score,.screen[data-view=card] .total,
+.screen[data-view=done] :is(.holes b,.grand strong){font-weight:700}
