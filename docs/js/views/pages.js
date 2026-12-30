@@ -6,7 +6,7 @@ function chart(v){
   const lo=Math.min(...v),span=Math.max(...v)-lo||1;
   const pts=v.map((n,i)=>[6+i*308/(v.length-1),62-(n-lo)/span*52]);
   const line=pts.map(p=>p.join(',')).join(' ');
-  return `<svg class="chart" viewBox="0 0 320 72" role="img" aria-label="Score for each recent round"><polygon points="6,72 ${line} 314,72" fill="#c9a961" opacity=".18"/><polyline points="${line}" fill="none" stroke="#c9a961" stroke-width="2"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#c9a961" stroke-width="2"/>`).join('')}</svg>`;
+  return `<svg class="chart" viewBox="0 0 320 72" role="img" aria-label="Score for each recent round"><polygon points="6,72 ${line} 314,72" fill="#d4af5f" opacity=".18"/><polyline points="${line}" fill="none" stroke="#d4af5f" stroke-width="2"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#d4af5f" stroke-width="2"/>`).join('')}</svg>`;
 }
 const PENCIL='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5v15h15v-8M17 3l4 4-9 9H8v-4z"/></svg>';
 

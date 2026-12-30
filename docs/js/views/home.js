@@ -12,7 +12,7 @@ export function homeView(){
   const h=new Date().getHours(), last=roundStats().slice(-10);
   const avg=k=>last.reduce((t,x)=>t+x[k],0)/last.length, over=last.length?avg('over'):0;
   const going=S.play.length&&course();
-  return `<header class="top"><img src="logo-club.png" alt="Golf Guide. Play, track, improve"><button data-v="profile" aria-label="Settings">${icon('gear')}</button></header>
+  return `<header class="top"><div class="brand"><img src="mark.png" alt=""><div><b>GOLF <span>GUIDE</span></b><small>Play, track, improve</small></div></div><button data-v="profile" aria-label="Settings">${icon('gear')}</button></header>
   <div class="hello"><h1>Good ${h<12?'morning':h<18?'afternoon':'evening'},<span>${esc(S.name)}</span></h1><p>Ready to hit some balls?</p></div>
   <button class="go primary start" data-a="${going?'resume':'match'}"><span><b>${going?'Resume round':'Start round'}</b><small>${going?`${esc(course().name)}, hole ${S.hole+1}`:'Choose your course'}</small></span><i aria-hidden="true">${icon('next')}</i></button>
   <section class="panel" data-v="stats">
