@@ -258,5 +258,4 @@ html,body{height:100%;overflow:hidden}
 .holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-bottom:10px}
 .holes span{display:flex;flex-direction:column;align-items:center}
 .holes small{color:var(--soft);font-size:11px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 a.button{display:flex;align-items:center;justify-content:center;min-height:54px;border:1px solid var(--green);border-radius:14px;color:var(--ink);text-decoration:none;font-weight:700}

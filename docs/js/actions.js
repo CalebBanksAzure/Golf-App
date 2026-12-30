@@ -63,13 +63,9 @@ export function addCourse(){
   if(S.courses.some(c=>c.name===name))return alert('That course is already saved');
   S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});applyPars(S.courses.at(-1));ui.view='courses';save();render();
 }
-export function saveRating(){
-  const c=S.courses.find(c=>c.name===S.rounds[ui.held].course), cr=+$('#cr').value.replace(',','.'), slope=+$('#slope').value;
-  if(!c)return alert('That course is no longer saved');
-  if(!(cr>=50&&cr<=85&&slope>=55&&slope<=155))return alert('Course rating is about 50 to 85, slope 55 to 155');
-  c.cr=cr;c.slope=slope;save();render();
-}
 export function copyCard(){
   const r=S.rounds[ui.held];
-  navigator.clipboard?.writeText(`${r.course}, ${new Date(r.date).toLocaleDateString('en-GB')}\n`+Object.entries(r.scores).map(([h,v])=>`Hole ${+h+1}: ${v}`).join('\n')).catch(()=>{});
+  const note=$('#copied');
+  navigator.clipboard?.writeText(`${r.course}, ${new Date(r.date).toLocaleDateString('en-GB')}\n`+Object.entries(r.scores).map(([h,v])=>`Hole ${+h+1}: ${v}`).join('\n')).then(()=>{note.textContent='Copied. Now open your HNA app and enter these holes.';})
+    .catch(()=>{note.textContent='Could not copy. Read the holes from the card above.';});
 }
