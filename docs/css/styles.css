@@ -4,7 +4,7 @@
   --display:-apple-system,system-ui,sans-serif}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;color:var(--ink);font:18px/1.35 -apple-system,system-ui,sans-serif;text-align:center;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:var(--ink);font:18px/1.35 var(--display);text-align:center;-webkit-tap-highlight-color:transparent}
 body::before{content:"";position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;z-index:-1;background:var(--bg) url(../bg.jpg) 72% top/cover no-repeat}
 @media (min-aspect-ratio:3/4){body::before{background:linear-gradient(transparent 30%,var(--bg) 85%),var(--bg) url(../bg-wide.jpg) center top/cover no-repeat}}
 h1,h2{font-family:var(--display);margin:0;font-weight:700}
@@ -224,8 +224,8 @@ html,body{height:100%;overflow:hidden}
 .back.arrived{border-color:var(--green);color:var(--green)}
 
 /* Premium theme: graphite black, gold and platinum */
-@font-face{font-family:Marcellus;src:url(../fonts/marcellus.woff2) format('woff2');font-display:swap}
-:root{--bg:#0e0f11;--panel:#191b1f;--ink:#eceef1;--soft:#9da1a9;--green:#d4af5f;--line:rgba(212,175,95,.24);--gold:linear-gradient(135deg,#f5dfa0,#d4af5f 50%,#a9853c);--display:Marcellus,Georgia,serif}
+@font-face{font-family:Clubhouse;src:url(../fonts/clubhouse.woff2) format('woff2');font-display:swap}
+:root{--bg:#0e0f11;--panel:#191b1f;--ink:#eceef1;--soft:#9da1a9;--green:#d4af5f;--line:rgba(212,175,95,.24);--gold:linear-gradient(135deg,#f5dfa0,#d4af5f 50%,#a9853c);--display:Clubhouse,Georgia,serif}
 body::before{background:linear-gradient(rgba(14,15,17,0) 22%,rgba(14,15,17,.8) 43%,var(--bg) 62%),var(--bg) url(../bg-dark.jpg) 72% top/cover no-repeat}
 h1,h2{font-weight:400;letter-spacing:.01em}
 h2{font-size:24px}
@@ -290,8 +290,8 @@ button:active{transform:scale(.97);box-shadow:none;filter:brightness(1.2)}
 /* Sideways there is no room for it all, so allow scrolling there */
 @media (orientation:landscape) and (max-height:500px){.screen[data-view=home]{overflow-y:auto;touch-action:auto}}
 
-/* Marcellus draws a 1 like a capital I, so anything with a score or hole number uses the phone's own font */
-.screen[data-view=play] .holebar h2,.panel>strong,.ball strong,.total,.final strong{font-family:-apple-system,system-ui,sans-serif;font-weight:600;font-variant-numeric:tabular-nums}
+/* Clubhouse is Marcellus with a flag on the 1, so scores read clearly in one font everywhere */
+.screen[data-view=play] .holebar h2,.panel>strong,.ball strong,.total,.final strong{font-weight:400;font-variant-numeric:tabular-nums}
 
 /* Course photo across the top of the phone. course.jpg is used when it is there, otherwise the graphite picture */
 body::before{background:
@@ -332,7 +332,7 @@ body::before{background:linear-gradient(rgba(14,15,17,0) 52%,rgba(14,15,17,.55) 
 .holes{display:grid;grid-template-columns:repeat(3,1fr)}
 .holes div{padding:12px 0;text-align:center;border-bottom:1px solid rgba(255,255,255,.28)}
 .holes div:not(:nth-child(3n+1)){border-left:1px solid rgba(255,255,255,.28)}
-.holes b,.grand strong{display:block;font-family:-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.holes b,.grand strong{display:block;font-weight:400;font-variant-numeric:tabular-nums}
 .holes b{font-size:28px;line-height:1.1}
 .holes small{font-size:13px;color:var(--soft)}
 .grand{margin:12px 0 0;text-align:center;color:var(--soft);font-size:14px}
@@ -351,8 +351,14 @@ body::before{background:linear-gradient(rgba(14,15,17,0) 52%,rgba(14,15,17,.55) 
 
 /* Black number on the ball, and a clean white capital label beside it */
 .ball strong{color:#15161a;text-shadow:none}
-.hlabel{font:700 12px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff}
+.hlabel{font:400 14px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:#fff}
 
 /* Name card: a bigger gold name, with the club set a little lower */
 .member .who b{font-size:25px;line-height:1.2;color:var(--green)}
 .member .who span{margin-top:8px}
+
+/* One font on every screen. It has a single weight, so the phone must not fake a bold one */
+body{font-family:var(--display);font-synthesis-weight:none}
+body *{font-family:var(--display)}
+.panel .who b{color:var(--green)}
+.nav button{font-size:12.5px}
