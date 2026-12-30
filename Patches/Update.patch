@@ -1,124 +1,225 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index e3fa66c..c796edd 100644
+index c796edd..7f08861 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -258,5 +258,4 @@ html,body{height:100%;overflow:hidden}
- .holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-bottom:10px}
+@@ -259,3 +259,5 @@ html,body{height:100%;overflow:hidden}
  .holes span{display:flex;flex-direction:column;align-items:center}
  .holes small{color:var(--soft);font-size:11px}
--.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
  a.button{display:flex;align-items:center;justify-content:center;min-height:54px;border:1px solid var(--green);border-radius:14px;color:var(--ink);text-decoration:none;font-weight:700}
++
++.back.arrived{margin-left:auto;border-color:var(--green);color:var(--green)}
 diff --git a/docs/js/actions.js b/docs/js/actions.js
-index 795e253..7db30ca 100644
+index 7db30ca..827f143 100644
 --- a/docs/js/actions.js
 +++ b/docs/js/actions.js
-@@ -63,13 +63,9 @@ export function addCourse(){
-   if(S.courses.some(c=>c.name===name))return alert('That course is already saved');
-   S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});applyPars(S.courses.at(-1));ui.view='courses';save();render();
+@@ -10,7 +10,7 @@ export function paste(k){
  }
--export function saveRating(){
--  const c=S.courses.find(c=>c.name===S.rounds[ui.held].course), cr=+$('#cr').value.replace(',','.'), slope=+$('#slope').value;
--  if(!c)return alert('That course is no longer saved');
--  if(!(cr>=50&&cr<=85&&slope>=55&&slope<=155))return alert('Course rating is about 50 to 85, slope 55 to 155');
--  c.cr=cr;c.slope=slope;save();render();
--}
- export function copyCard(){
-   const r=S.rounds[ui.held];
--  navigator.clipboard?.writeText(`${r.course}, ${new Date(r.date).toLocaleDateString('en-GB')}\n`+Object.entries(r.scores).map(([h,v])=>`Hole ${+h+1}: ${v}`).join('\n')).catch(()=>{});
-+  const note=$('#copied');
-+  navigator.clipboard?.writeText(`${r.course}, ${new Date(r.date).toLocaleDateString('en-GB')}\n`+Object.entries(r.scores).map(([h,v])=>`Hole ${+h+1}: ${v}`).join('\n')).then(()=>{note.textContent='Copied. Now open your HNA app and enter these holes.';})
-+    .catch(()=>{note.textContent='Could not copy. Read the holes from the card above.';});
+ 
+ 
+-export function go(i){S.hole=i;save();render();}
++export function go(i){S.hole=i;S.toTee=false;save();render();}
+ // Previous or next hole. Setup covers the whole course, Play only the match holes
+ export function step(d){
+   const list=ui.view==='setup'?holeRange(1,course().count||course().holes.length,course().count||course().holes.length):S.play;
+@@ -28,16 +28,20 @@ export function startMatch(){
+   while(course().holes.length<count)course().holes.push({par:4});
+   course().count=count;
+   applyPars(course());
+-  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};ui.view='play';save();render();
++  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';save();render();
  }
+ export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
+-export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();}else step(1);}
++export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();return;}
++  step(1);
++  if(hole().tee){S.toTee=true;save();render();}
++}
++export function arrived(){S.toTee=false;save();render();}
+ export function finish(){
+   if(!confirm('Save this round and start a new one?'))return;
+   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
+   const played=Object.keys(S.scores).length;
+   ui.held=S.rounds.length-1; ui.view=played?'hna':'home';
+-  S.scores={};S.play=[];S.hole=0;save();render();
++  S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();
+ }
+ export function report(){
+   const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;
+diff --git a/docs/js/gps.js b/docs/js/gps.js
+index 48e712f..8bb4c03 100644
+--- a/docs/js/gps.js
++++ b/docs/js/gps.js
+@@ -1,5 +1,5 @@
+ import {metres,smooth,average} from './geo.js';
+-import {$,S,ui,hole,course,save,setPoint} from './state.js';
++import {$,S,ui,hole,course,save,setPoint,walking} from './state.js';
+ import {drawMap} from './map.js';
+ import {shapes} from './coursedata.js';
+ 
+@@ -38,8 +38,10 @@ export function live(){
+   const age=fix?Math.round((Date.now()-fix.t)/1000):0;
+   g.textContent=marking?`Stand still. ${marking.samples.length} good readings`:err||(!fix?'Searching for GPS':age>=20?`GPS is ${age}s old`:`GPS within ${Math.round(fix.acc)} m`);
+   g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
+-  if($('#map'))drawMap($('#map'),hole(),fix&&age<20?fix:null,shapes(course().name,S.hole));
+-  if($('#mid')){$('#mid').textContent=dist('middle');$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
++  const w=walking(), here=fix&&age<20?fix:null;
++  if($('#map'))drawMap($('#map'),w||hole(),here,shapes(course().name,w?w.prev:S.hole));
++  if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
++  if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
+ }
+ 
+ export function mark(k,done){
+@@ -56,8 +58,14 @@ export function mark(k,done){
+ export function watchTees(go){
+   setInterval(()=>{
+     const f=gps.fix;
+-    if(ui.view!=='play'||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
++    if(ui.view!=='play'||S.toTee||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
+     const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
+     if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
+   },5000);
+ }
++
++// Within 20 m of the next tee, go back to measuring to the green
++export function atTee(){
++  const w=ui.view==='play'&&walking(), f=gps.fix;
++  return !!w&&!!f&&f.acc<=25&&Date.now()-f.t<20000&&metres(f,w.middle)<=20;
++}
 diff --git a/docs/js/main.js b/docs/js/main.js
-index 8b45620..ffed786 100644
+index ffed786..d50616e 100644
 --- a/docs/js/main.js
 +++ b/docs/js/main.js
-@@ -3,7 +3,7 @@ import {results,favRows} from './views/match.js';
- import {gps,startGps,live,mark,watchTees} from './gps.js';
+@@ -1,9 +1,9 @@
+ import {$,S,ui,hole,save} from './state.js';
+ import {results,favRows} from './views/match.js';
+-import {gps,startGps,live,mark,watchTees} from './gps.js';
++import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
  import {render} from './render.js';
  import {loadCourses} from './coursedata.js';
--import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,addCourse,saveRating,copyCard} from './actions.js';
-+import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,addCourse,copyCard} from './actions.js';
+-import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,addCourse,copyCard} from './actions.js';
++import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,copyCard} from './actions.js';
  
  // Lets iPhones show the pressed state the moment a finger lands
  document.addEventListener('touchstart',()=>{},{passive:true});
-@@ -38,7 +38,7 @@ app.addEventListener('click',e=>{
+@@ -20,7 +20,7 @@ let lock=null;
+ async function awake(){try{lock=await navigator.wakeLock?.request('screen');}catch{}}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){gps.fix=null;startGps();awake();live();}});
+ document.addEventListener('click',()=>{if(!lock||lock.released)awake();});
+-setInterval(live,1000);
++setInterval(()=>{if(atTee()){navigator.vibrate?.(30);arrived();}else live();},1000);
+ 
+ app.addEventListener('click',e=>{
+   const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e]'); if(!t||gps.marking)return;
+@@ -33,7 +33,7 @@ app.addEventListener('click',e=>{
+   else if(d.f)favourite(t);
+   else if(d.o){ui.pick=d.o;render();}
+   else if(d.h){ui.view='play';go(+d.h);}
+-  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
++  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,arrived,finish,report,backup,restore,
+     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
      editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
      saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},
-     deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
--    toHna:()=>{ui.view='hna';render();},saveRating,copyCard,
-+    toHna:()=>{ui.view='hna';render();},copyCard,
-     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
+diff --git a/docs/js/map.js b/docs/js/map.js
+index 320a90b..6d2e4f5 100644
+--- a/docs/js/map.js
++++ b/docs/js/map.js
+@@ -68,9 +68,9 @@ export function drawMap(cv,h,fix,d){
+   const name=`${h.middle?.lat},${h.middle?.lon}`;
+   if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;view.layup=null;}
+   // Only follow the player while they are on this hole
+-  const on=fix&&metres(fix,h.middle)<metres(h.tee,h.middle)+120;
++  const on=fix&&(h.walk||metres(fix,h.middle)<metres(h.tee,h.middle)+120);
+   const from=on?fix:h.tee;
+-  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line].join();
++  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line,!!h.walk].join();
+   if(cv.dataset.key===key)return;
+   cv.dataset.key=key;cv.width=W;cv.height=H;
+   const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
+@@ -112,7 +112,10 @@ export function drawMap(cv,h,fix,d){
+   const layup=view.layup;
+   path(layup?[from,layup,h.middle]:[from,h.middle]);
+   const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
+-  flag(g,...screen(h.middle),dpr);
++  if(h.walk){
++    // The next tee gets a yellow T instead of the flag
++    dot(h.middle,11,'#ffd100');g.fillStyle='#000';g.font=`800 ${13*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('T',...screen(h.middle));
++  }else flag(g,...screen(h.middle),dpr);
+   dot(from,7,on?'#2f8cff':'#fff');
+   if(!layup)return;
+   dot(layup,8,'#ffd100');
+diff --git a/docs/js/render.js b/docs/js/render.js
+index 2eed221..9e7f622 100644
+--- a/docs/js/render.js
++++ b/docs/js/render.js
+@@ -1,4 +1,4 @@
+-import {$,S,ui,course} from './state.js';
++import {$,S,ui,course,walking} from './state.js';
+ import {live} from './gps.js';
+ import {applyMap} from './coursedata.js';
+ import {nav} from './views/shared.js';
+@@ -26,5 +26,6 @@ export function render(){
+   if(ui.view==='match'){paint(back,matchView(),'');return;}
+   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
+   applyMap(course());
+-  paint(ui.view==='home'?'':back,views[ui.view](),nav()); live();
++  const top=ui.view==='play'&&walking()?back.replace('</header>','<button class="back arrived" data-a="arrived">Switch to hole</button></header>'):back;
++  paint(ui.view==='home'?'':top,views[ui.view](),nav()); live();
+ }
+diff --git a/docs/js/state.js b/docs/js/state.js
+index b75aa00..f44d950 100644
+--- a/docs/js/state.js
++++ b/docs/js/state.js
+@@ -2,7 +2,7 @@
+ import {PARS,TWICE} from './clubs.js';
+ const KEY='golf1';
+ export const POINTS=['tee','front','middle','back'];
+-export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
++export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
+ try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
+ export const ui={view:'home'};
+ const GREEN=['front','middle','back'];
+@@ -35,4 +35,10 @@ export const roundStats=()=>S.rounds.flatMap((r,i)=>{
  });
- app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
-diff --git a/docs/js/views/club.js b/docs/js/views/club.js
-index f311921..c43587b 100644
---- a/docs/js/views/club.js
-+++ b/docs/js/views/club.js
-@@ -1,33 +1,23 @@
- import {S,ui,roundStats} from '../state.js';
--import {differential,courseHandicap,handicapIndex} from '../whs.js';
- import {esc} from './shared.js';
- 
--const course=n=>S.courses.find(c=>c.name===n);
--// Only full rounds on a course with a rating and slope count towards the estimate
--export const estimate=()=>handicapIndex(roundStats().flatMap(r=>{const c=course(r.course);return r.holes===18&&c?.cr&&c?.slope?[differential(r.total,c.cr,c.slope)]:[];}));
- const day=d=>new Date(d).toLocaleDateString('en-GB');
- 
- export const clubView=()=>{
--  const last=roundStats().at(-1), e=estimate();
-+  const last=roundStats().at(-1);
-   return `<h2>${esc(S.club||'My Club')}</h2>
-   <section class="card glass stack"><div class="tee"><span>Handicap Index</span><strong class="green">${esc(S.hcp)}</strong></div>
--    <div class="tee"><span>HNA number</span><strong>${esc(S.hna||'-')}</strong></div>
--    <div class="tee"><span>App estimate</span><strong>${e??'-'}</strong></div>
--    <p class="label">The estimate needs 3 full rounds with course rating and slope. It is not your official handicap.</p></section>
-+    <div class="tee"><span>HNA number</span><strong>${esc(S.hna||'-')}</strong></div></section>
-   <button class="go" data-v="profile">Edit club and handicap</button>
-   ${last?`<button class="go primary" data-a="toHna" data-i="${last.i}">Send latest round to HNA</button>`:''}`;
- };
- 
- export const hnaView=()=>{
--  const r=S.rounds[ui.held], c=course(r.course), holes=Object.entries(r.scores);
--  const gross=holes.reduce((a,[,v])=>a+v,0), par=holes.reduce((a,[h])=>a+(c?.holes[h]?.par??4),0);
--  const rated=c?.cr&&c?.slope&&holes.length===18, index=parseFloat(S.hcp);
-+  const r=S.rounds[ui.held], holes=Object.entries(r.scores);
-   return `<h2>Send to HNA</h2><p class="label">${esc(r.course)}, ${day(r.date)}</p>
-   <section class="card glass"><div class="holes">${holes.map(([h,v])=>`<span><small>${+h+1}</small><b>${v}</b></span>`).join('')}</div>
--    <div class="tee"><span>Gross, ${holes.length} holes</span><strong class="green">${gross}</strong></div>
--    ${rated?`<div class="tee"><span>Score differential</span><strong>${differential(gross,c.cr,c.slope)}</strong></div>${isNaN(index)?'':`<div class="tee"><span>Course handicap</span><strong>${courseHandicap(index,c.cr,c.slope,par)}</strong></div>`}`:''}</section>
--  <section class="form glass"><div class="pair"><label class="field"><span>Course rating</span><input id="cr" inputmode="decimal" value="${c?.cr??''}"></label><label class="field"><span>Slope</span><input id="slope" inputmode="numeric" value="${c?.slope??''}"></label></div>
--    <button class="go" data-a="saveRating">Save rating from the scorecard</button></section>
--  <a class="go primary button" href="https://www.handicaps.co.za" target="_blank" rel="noopener" data-a="copyCard">Copy card and open HNA</a>
--  <p class="label">Log in there and enter these holes. Then put your new index in Profile.</p>`;
-+    <div class="tee"><span>Gross, ${holes.length} holes</span><strong class="green">${holes.reduce((a,[,v])=>a+v,0)}</strong></div></section>
-+  <button class="go primary" data-a="copyCard">Copy card</button>
-+  <p class="label" id="copied" role="status">Then open your HNA app and enter these holes.</p>
-+  <a class="go button" href="https://www.handicaps.co.za" target="_blank" rel="noopener">No app? Open the HNA website</a>`;
- };
-diff --git a/docs/js/whs.js b/docs/js/whs.js
-deleted file mode 100644
-index 245385a..0000000
---- a/docs/js/whs.js
-+++ /dev/null
-@@ -1,10 +0,0 @@
--// World Handicap System sums. HNA's own figure is the official one
--export const differential=(gross,cr,slope)=>Math.round((113/slope)*(gross-cr)*10)/10;
--export const courseHandicap=(index,cr,slope,par)=>Math.round(index*slope/113+(cr-par));
--// Uses the latest 20 differentials; with fewer, fewer count and some are adjusted down
--export function handicapIndex(all){
--  const d=all.slice(-20).sort((a,b)=>a-b), n=d.length;
--  if(n<3)return null;
--  const [use,adj]=n===3?[1,-2]:n===4?[1,-1]:n===5?[1,0]:n===6?[2,-1]:n<9?[2,0]:n<12?[3,0]:n<15?[4,0]:n<17?[5,0]:n<19?[6,0]:n<20?[7,0]:[8,0];
--  return Math.min(54,Math.round((d.slice(0,use).reduce((a,b)=>a+b,0)/use+adj)*10)/10);
--}
+ // Hole numbers (from 0) for a match; "from 10 to 9" wraps round the whole course
+ export const holeRange=(from,to,count)=>Array.from({length:(to-from+count)%count+1},(_,i)=>(from-1+i)%count);
++// While walking to the next tee, the map and distance point at it instead of the green
++export function walking(){
++  const c=S.courses[S.c], tee=S.toTee&&c?.holes[S.hole]?.tee; if(!tee)return null;
++  const prev=S.play[S.play.indexOf(S.hole)-1];
++  return {walk:true,prev,tee:c.holes[prev]?.middle||tee,middle:tee};
++}
+ export const $=s=>document.querySelector(s);
+diff --git a/docs/js/views/play.js b/docs/js/views/play.js
+index 372deb6..a969d5c 100644
+--- a/docs/js/views/play.js
++++ b/docs/js/views/play.js
+@@ -1,14 +1,14 @@
+ import {PARS} from '../clubs.js';
+-import {S,hole,course} from '../state.js';
++import {S,hole,course,walking} from '../state.js';
+ export function playView(){
+-  const h=hole(), n=S.scores[S.hole]??h.par;
++  const h=hole(), w=walking(), n=S.scores[S.hole]??h.par;
+   const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
+   return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
+-      <div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>
++      ${w?'<div class="yards"><div class="main">Next tee<b id="mid">–</b>metres</div></div>':'<div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>'}
+       <div id="gps" class="gps" role="status"></div>
+-      <button class="link" data-a="report">Distance looks wrong</button></section>
++      ${w?'':'<button class="link" data-a="report">Distance looks wrong</button>'}</section>
+     <section class="dock glass">
+       <div class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><div><h2>Hole ${S.hole+1}</h2><p class="unit">Par ${h.par}${unsure?' (not confirmed)':''}</p></div><button data-a="nxt" aria-label="Next hole">›</button></div>
+       <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div><div class="score">${n}</div><p class="unit">strokes</p></div><button data-a="plus" aria-label="One more">+</button>
+-        <button class="primary" data-a="save">Save &amp; next</button></div></section>`;
++        <button class="primary" data-a="save" ${w?'disabled':''}>Save &amp; next</button></div></section>`;
+ }
 diff --git a/docs/sw.js b/docs/sw.js
-index 567464b..020373e 100644
+index 020373e..1d1ac4f 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v31',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/whs.js','js/views/club.js'];
-+const C='golf-v32',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js'];
+-const C='golf-v32',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js'];
++const C='golf-v33',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
