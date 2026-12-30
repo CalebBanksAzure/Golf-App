@@ -302,3 +302,11 @@ body::before{background:
 /* Home sits a little higher, with more air between the buttons */
 .screen[data-view=home]{gap:clamp(10px,2vh,18px);padding-bottom:clamp(16px,5.5vh,52px)}
 .hello{margin-bottom:clamp(6px,2.4vh,22px)}
+
+/* Performance and name cards share one bright gold border; "Handicap" sits level with the middle of the ball */
+.panel,.member{border-color:var(--green)}
+.member{grid-template-columns:1fr auto auto}
+.hlabel{font-size:14px;color:var(--green)}
+
+/* Wide windows: the photo fills the width instead of sitting in a box */
+@media (min-aspect-ratio:3/4){body::before{background-size:auto,cover,cover}}
