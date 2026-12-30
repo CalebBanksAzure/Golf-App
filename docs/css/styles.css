@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--ink:#fff;--soft:#b9c2bc;--bg:#030d0b;--green:#7ee84a;
+:root{color-scheme:dark;--ink:#fff;--soft:#b9c2bc;--bg:#030d0b;--green:#c9a961;
   --rim:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.07));
   --glass:linear-gradient(170deg,rgba(32,44,37,.82),rgba(8,17,13,.86));
   --display:-apple-system,system-ui,sans-serif}
@@ -20,7 +20,7 @@ button:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,25
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--green);outline-offset:3px}
 .go{width:100%;flex:none}
 .primary{border-color:var(--green);background:linear-gradient(180deg,#17361f,#07140d);font-size:22px;min-height:66px;
-  box-shadow:0 0 18px rgba(126,232,74,.45),inset 0 0 18px rgba(126,232,74,.18),0 5px 0 #02100a}
+  box-shadow:0 0 18px rgba(201,169,97,.45),inset 0 0 18px rgba(201,169,97,.18),0 5px 0 #02100a}
 .glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 30px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .stack{display:flex;flex-direction:column;gap:14px}
 .centre{margin:auto 0}
@@ -55,15 +55,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .holebar{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;gap:10px}
 .holebar button{border-radius:50%;width:60px;height:60px;padding:0 0 6px;font-size:36px;line-height:1;color:var(--green)}
 .gps{align-self:center;padding:6px 16px;border-radius:999px;background:#ffd100;color:#000;font-weight:700;font-size:16px}
-.gps.ok{background:rgba(0,0,0,.7);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(126,232,74,.35)}
+.gps.ok{background:rgba(0,0,0,.7);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(201,169,97,.35)}
 
 /* Distances */
 .lens{padding:14px 10px 0;border-radius:32px;overflow:hidden}
-.big{font-size:clamp(92px,31vw,148px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 4px 24px rgba(126,232,74,.3)}
+.big{font-size:clamp(92px,31vw,148px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 4px 24px rgba(201,169,97,.3)}
 .unit{color:var(--soft);font-size:16px}
-.split{display:grid;grid-template-columns:1fr 1fr;margin:12px -10px 0;border-top:1px solid rgba(126,232,74,.35)}
+.split{display:grid;grid-template-columns:1fr 1fr;margin:12px -10px 0;border-top:1px solid rgba(201,169,97,.35)}
 .split>div{padding:8px;color:var(--soft);font-size:15px}
-.split>div+div{border-left:1px solid rgba(126,232,74,.35)}
+.split>div+div{border-left:1px solid rgba(201,169,97,.35)}
 .split b{display:block;color:var(--ink);font-size:36px;font-variant-numeric:tabular-nums}
 
 /* Strokes */
@@ -100,19 +100,6 @@ tr[data-h]{cursor:pointer}
 
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 
-/* Liquid glass: see-through, blurred, lit from above */
-button,input,select,.glass{border:1px solid rgba(255,255,255,.3);border-top-color:rgba(255,255,255,.55);
-  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 48%,rgba(255,255,255,.02) 52%,rgba(255,255,255,.09));
-  -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%)}
-button{box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -8px 14px rgba(255,255,255,.07),0 8px 20px rgba(0,0,0,.45)}
-button:active{transform:scale(.97);box-shadow:inset 0 2px 10px rgba(0,0,0,.4)}
-.glass{background-color:rgba(4,14,9,.38);box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 14px 30px rgba(0,0,0,.45)}
-.primary,.pill{border-color:rgba(150,255,100,.9);
-  background:linear-gradient(180deg,rgba(170,255,130,.38),rgba(126,232,74,.12) 48%,rgba(126,232,74,.05) 52%,rgba(126,232,74,.26))}
-.primary{box-shadow:0 0 22px rgba(126,232,74,.55),inset 0 1px 1px rgba(255,255,255,.6),inset 0 -10px 18px rgba(126,232,74,.3)}
-.top button,.nav button,.head button{border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.nav button[aria-current]{background:rgba(126,232,74,.16);border-radius:20px;box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
-select option{background:#0d1a13}
 .select{display:flex;justify-content:space-between;align-items:center;padding:12px 22px}
 summary{min-height:32px;cursor:pointer;text-align:center}
 details .trio{margin-top:10px}
@@ -129,7 +116,7 @@ button:disabled{opacity:.45;cursor:default}
 .opt{display:flex;align-items:center;gap:14px;}
 .opt+.opt{border-top:1px solid rgba(255,255,255,.12)}
 .list button{border:0;border-radius:12px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:none;touch-action:manipulation;font-weight:500}
-.list button:active{transform:none;box-shadow:none;background-color:rgba(126,232,74,.16)}
+.list button:active{transform:none;box-shadow:none;background-color:rgba(201,169,97,.16)}
 .list [data-o]{flex:1;text-align:left;padding:12px 8px}
 .list .star{flex:none;width:52px;height:56px;padding:0;background:url(../star-off.svg) center/34px no-repeat}
 .list .star[aria-pressed="true"]{background-image:url(../star-on.svg)}
@@ -194,16 +181,6 @@ html,body{height:100%;overflow:hidden}
 .screen>*{flex-shrink:0}
 .nav{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0 10px max(6px,calc(env(safe-area-inset-bottom) - 14px));padding:4px;border-radius:26px;background-color:#08140f;touch-action:none}
 
-/* Home is one fixed screen: it shrinks to fit the phone instead of scrolling */
-.screen[data-view=home]{overflow:hidden;touch-action:none;gap:clamp(6px,1.2vh,10px)}
-.screen[data-view=home] .top img{max-height:8vh;width:auto;max-width:68%}
-.screen[data-view=home] .hello{margin-top:clamp(0px,calc(10vh - 60px),34px)}
-.screen[data-view=home] .card{padding:clamp(10px,1.8vh,16px) 16px}
-.screen[data-view=home] .start{min-height:clamp(60px,9vh,76px);padding-top:4px;padding-bottom:4px}
-.screen[data-view=home] .start img{height:clamp(46px,7vh,64px)}
-/* Sideways there is no room for it all, so allow scrolling there */
-@media (orientation:landscape) and (max-height:500px){.screen[data-view=home]{overflow-y:auto;touch-action:auto}}
-
 /* Play: the hole map takes whatever height the score controls leave */
 .screen[data-view=play]{overflow:hidden;touch-action:none;gap:8px;padding:8px 12px}
 .screen>.map{flex:1 1 0;min-height:0;position:relative;overflow:hidden;border-radius:22px}
@@ -236,38 +213,6 @@ html,body{height:100%;overflow:hidden}
 .screen[data-view=play] .score{min-width:44px;font-size:28px}
 .screen[data-view=play] .stepper .primary{flex:1;width:auto;height:auto;min-height:44px;padding:4px 10px;border-radius:14px;font-size:16px;color:var(--ink)}
 
-/* Home tiles */
-.duo{display:flex;flex-direction:column;gap:10px}
-.card.tile{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;min-width:0;cursor:pointer}
-.tile b{font-size:15px;display:flex;align-items:center;gap:6px}
-.tile b .icon{width:20px;height:20px}
-.tile strong{grid-column:2;grid-row:1/4;font-size:38px;line-height:1.1;color:var(--green)}
-.tile small{color:var(--soft);font-size:13px;overflow-wrap:anywhere}
-.tile em{font-style:normal;font-size:13px}
-/* End of round */
-.final{text-align:center}
-.final strong{display:block;font-size:96px;line-height:1.1;color:var(--green);font-variant-numeric:tabular-nums}
-.holes{display:grid;grid-template-columns:repeat(9,1fr);gap:8px 4px}
-.holes span{display:flex;flex-direction:column;align-items:center}
-.holes small{color:var(--soft);font-size:11px}
-
-/* Home: the handicap as a club membership card, with the number on a golf ball */
-.member{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:14px;text-align:left;cursor:pointer;overflow:hidden;
-  border:1px solid rgba(222,192,110,.65);border-radius:20px;background:linear-gradient(135deg,#1b5533,#0c3420 55%,#071f13);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 22px rgba(0,0,0,.45)}
-.member:active{transform:scale(.99)}
-.who{min-width:0;padding:14px 0 14px 16px}
-.who b{display:block;font-size:19px;letter-spacing:-.01em}
-.who span{display:block;margin-top:2px;font-size:14px;color:#cfe0d4;overflow-wrap:anywhere}
-.ball{width:68px;height:68px;margin:10px 14px 10px 0;border-radius:50%;display:grid;place-items:center;color:#0c3420;
-  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.95) 0 30%,transparent 62%),
-    radial-gradient(circle,rgba(20,50,35,.13) 1.6px,transparent 2.2px) 0 0/8px 8px,
-    radial-gradient(circle at 40% 35%,#fff,#dfe5e0 70%,#b9c4bc);
-  box-shadow:0 5px 10px rgba(0,0,0,.5),inset -3px -5px 9px rgba(0,0,0,.2)}
-.ball strong{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
-.number{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:8px 16px;border-top:1px solid rgba(222,192,110,.4);background:rgba(0,0,0,.25);font-size:13px;color:#dec06e}
-.number span:last-child{color:#fff;font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums}
-
 /* Rounds */
 .round{display:grid;grid-template-columns:1fr auto 40px 40px;align-items:center;gap:8px;cursor:default}
 .round small{display:block;color:var(--soft);font-size:13px}
@@ -277,3 +222,69 @@ html,body{height:100%;overflow:hidden}
 .back.end,.back.arrived{flex:1 1 0;min-height:44px}
 .back.end{border-color:#ff3b2f;color:#ff6b5c}
 .back.arrived{border-color:var(--green);color:var(--green)}
+
+/* Club theme: deep green, ivory and brass */
+@font-face{font-family:Marcellus;src:url(../fonts/marcellus.woff2) format('woff2');font-display:swap}
+:root{--bg:#07170f;--panel:#0f2a1e;--ink:#f4f0e4;--soft:#a5b8ab;--green:#c9a961;--line:rgba(201,169,97,.28);--display:Marcellus,Georgia,serif}
+body::before{background:linear-gradient(rgba(7,23,15,0) 22%,rgba(7,23,15,.78) 42%,var(--bg) 62%),var(--bg) url(../bg.jpg) 72% top/cover no-repeat}
+h1,h2{font-weight:400;letter-spacing:.01em}
+h2{font-size:24px}
+button,input,select{border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:none}
+button{font-weight:600}
+button:active{transform:scale(.97);box-shadow:none;filter:brightness(1.2)}
+.glass{border:1px solid var(--line);background:rgba(15,42,30,.96);box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.primary,.pill{border-color:var(--ink);background:var(--ink);color:var(--bg);box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.screen[data-view=play] .stepper .primary{color:var(--bg)}
+.back{background:rgba(7,23,15,.85)}
+.back.end{border-color:#d9594c;color:#f08b80}
+.back.arrived{border-color:#78b98a;color:#9ed6ae}
+.total,.final strong{font-family:var(--display);font-weight:400}
+
+/* Bottom bar: one solid bar fixed to the foot of the phone */
+.nav{margin:0;padding:0 8px max(4px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);border-radius:0;background:#0a2117;box-shadow:none}
+.nav button{position:relative;min-height:60px;gap:4px;border:0;border-radius:0;background:none;font-size:12px;font-weight:500;color:var(--soft)}
+.nav button[aria-current]{background:none;box-shadow:none;text-shadow:none;border-radius:0;color:var(--green)}
+.nav button[aria-current]::before{content:"";position:absolute;top:-1px;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--green)}
+.nav .icon{width:23px;height:23px;stroke-width:1.5}
+
+/* Home: one fixed screen, with the photo above and everything you tap within thumb reach */
+.screen[data-view=home]{overflow:hidden;touch-action:none;gap:clamp(8px,1.4vh,12px);padding:10px 18px 14px}
+.top img{width:auto;max-width:64%;max-height:min(8vh,52px)}
+.top button{width:44px;height:44px;min-height:44px;padding:9px;border:1px solid var(--line);border-radius:50%;background:rgba(7,23,15,.6)}
+.top .icon{width:24px;height:24px;stroke-width:1.4}
+.hello{margin:auto 0 clamp(2px,1vh,10px);text-align:left;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+.hello h1{font-size:clamp(22px,4vh,28px);line-height:1.15;color:var(--ink)}
+.hello h1 span{display:block;font-size:clamp(34px,6.5vh,46px);color:var(--ink)}
+.hello p{margin-top:2px;font-size:14px;color:var(--soft)}
+.start{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:clamp(66px,10vh,82px);padding:10px 14px 10px 20px;text-align:left}
+.start span{min-width:0}
+.start b{display:block;font:400 clamp(22px,3.6vh,27px)/1.2 var(--display)}
+.start small{display:block;font-size:13px;font-weight:500;color:#4d6355;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.start i{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--green)}
+.start .icon{width:22px;height:22px}
+.panel,.member{border:1px solid var(--line);border-radius:14px;background:var(--panel);text-align:left;cursor:pointer}
+.panel:active,.member:active{filter:brightness(1.2)}
+.panel{display:flex;align-items:center;gap:12px;padding:clamp(10px,1.6vh,14px) 18px}
+.panel .who{flex:1;padding:0}
+.panel>strong{min-width:52px;text-align:right;font:400 34px/1 var(--display);color:var(--green)}
+.spark{width:64px;height:30px;fill:none;stroke:var(--green);stroke-width:1.5;vector-effect:non-scaling-stroke}
+
+/* The handicap as a club membership card, with the number on a golf ball */
+.member{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:14px;overflow:hidden;border-color:rgba(201,169,97,.6);background:linear-gradient(135deg,#184a30,#0e2f20 60%,#0b2419)}
+.who{min-width:0}
+.member .who{padding:clamp(8px,1.4vh,14px) 0 clamp(8px,1.4vh,14px) 18px}
+.who b{display:block;font:400 19px/1.3 var(--display)}
+.who span{display:block;font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.ball{width:clamp(56px,8.5vh,66px);aspect-ratio:1;margin:8px 16px 8px 0;border-radius:50%;display:grid;place-items:center;color:#0c3420;
+  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.95) 0 30%,transparent 62%),
+    radial-gradient(circle,rgba(20,50,35,.13) 1.6px,transparent 2.2px) 0 0/8px 8px,
+    radial-gradient(circle at 40% 35%,#fff,#e2e5de 70%,#bcc5bc);
+  box-shadow:0 4px 9px rgba(0,0,0,.45),inset -3px -5px 9px rgba(0,0,0,.18)}
+.ball strong{font:400 23px/1 var(--display)}
+.number{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:8px 18px;border-top:1px solid var(--line);font-size:13px;color:var(--green)}
+.number span:last-child{color:var(--ink);font-weight:600;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+/* Sideways there is no room for it all, so allow scrolling there */
+@media (orientation:landscape) and (max-height:500px){.screen[data-view=home]{overflow-y:auto;touch-action:auto}}
+
+/* Marcellus draws a 1 like a capital I, so anything with a score or hole number uses the phone's own font */
+.screen[data-view=play] .holebar h2,.panel>strong,.ball strong,.total,.final strong{font-family:-apple-system,system-ui,sans-serif;font-weight:600;font-variant-numeric:tabular-nums}
