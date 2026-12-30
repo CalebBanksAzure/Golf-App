@@ -1,92 +1,27 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 233a4f6..f192413 100644
+index f192413..b6f6d22 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -188,3 +188,34 @@ td:last-child{font-size:18px}
- .edit{display:grid;grid-template-columns:1fr 48px 48px 48px;align-items:center;text-align:center;gap:6px;padding:4px 0}
- .edit span{text-align:left}
- .edit b{font-size:22px}
-+
-+/* Fixed app frame: the screen never moves, the bar is part of the bottom edge */
-+html,body{height:100%;overflow:hidden;touch-action:manipulation}
-+body{position:fixed;top:0;left:0;right:0;height:100dvh}
-+#app{height:100%;min-height:0;padding:calc(env(safe-area-inset-top) + 8px) 0 0;gap:8px;overflow:hidden}
-+/* Installed on an iPhone, only 100vh reaches the very bottom of the glass */
-+@media (display-mode:standalone){body{height:100vh}}
-+.topbar{flex:none;padding:0 16px}
-+.page{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:0 16px 8px;overflow-y:auto;overscroll-behavior:contain}
-+.page>*{flex-shrink:0}
-+.page.match{padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
-+.nav{position:static;flex:none;width:100%;max-width:none;margin:0;border-radius:20px 20px 0 0;border-width:1px 0 0;padding:4px 8px max(6px,calc(env(safe-area-inset-bottom) - 12px))}
-+
-+/* Home always fits on one screen */
-+.page.home{overflow:hidden;touch-action:none;gap:min(10px,1.3vh)}
-+.home .hello{margin-top:min(5vh,56px)}
-+.home .top img{width:min(64%,250px);max-height:11vh;object-fit:contain;object-position:left}
-+.home .card{padding:min(14px,1.7vh) 14px}
-+.home .start{min-height:min(76px,10vh)}
-+.home .start img{height:min(60px,8vh)}
-+.home>.tappable{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-+.home .tappable>*{flex:none}
-+.home .ring{width:min(112px,13vh);height:min(112px,13vh);font-size:min(34px,4.2vh)}
-+.home .chart{flex:0 1 auto;min-height:0}
-+@media (max-height:760px){
-+  .home .hello{margin-top:1vh}
-+  .home .tappable>.label{display:none}
-+  .big{font-size:min(23vw,11vh)}
-+  .page.play{gap:6px}
-+  .play .dock{gap:6px;padding:8px}
-+}
-diff --git a/docs/js/main.js b/docs/js/main.js
-index f6122f6..8cafc73 100644
---- a/docs/js/main.js
-+++ b/docs/js/main.js
-@@ -50,9 +50,17 @@ app.addEventListener('pointerdown',e=>{
-   timer=setTimeout(()=>{ui.held=+r.dataset.r;navigator.vibrate?.(10);render();},500);
- });
- app.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)stop();});
--for(const n of ['pointerup','pointercancel','scroll'])addEventListener(n,stop,{passive:true});
-+for(const n of ['pointerup','pointercancel','scroll'])addEventListener(n,stop,{passive:true,capture:true});
- app.addEventListener('contextmenu',e=>{if(e.target.closest('[data-r]'))e.preventDefault();});
+@@ -191,10 +191,9 @@ td:last-child{font-size:18px}
  
-+// Stop the screen being dragged or pinched. Only a list that is too long to fit may scroll
-+document.addEventListener('touchmove',e=>{
-+  for(let n=e.target;n&&n!==document.body;n=n.parentElement)
-+    if(n.matches?.('.page:not(.home),.list')&&n.scrollHeight>n.clientHeight+1)return;
-+  e.preventDefault();
-+},{passive:false});
-+document.addEventListener('gesturestart',e=>e.preventDefault());
-+
- watchTees(go);
- if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
- navigator.storage?.persist?.();
-diff --git a/docs/js/render.js b/docs/js/render.js
-index 9d1b00e..b7c9613 100644
---- a/docs/js/render.js
-+++ b/docs/js/render.js
-@@ -10,9 +10,13 @@ import {statsView,coursesView,profileView,teeView,addView,editView} from './view
- 
- const views={play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,tee:teeView,add:addView,edit:editView};
- const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
-+let shown=null;
- export function render(){
-   const app=$('#app');
--  if(ui.view==='match'){app.innerHTML=back+matchView();return;}
-+  // Redrawing the same screen keeps your place in it
-+  const top=shown===ui.view?app.querySelector('.page')?.scrollTop:0; shown=ui.view;
-+  const page=(html)=>`<div class="page ${ui.view}">${html}</div>`;
-+  if(ui.view==='match'){app.innerHTML=back+page(matchView());app.querySelector('.page').scrollTop=top;return;}
-   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
--  app.innerHTML=(ui.view==='home'?'':back)+views[ui.view]()+nav(); live();
-+  app.innerHTML=(ui.view==='home'?'':back)+page(views[ui.view]())+nav(); app.querySelector('.page').scrollTop=top; live();
- }
+ /* Fixed app frame: the screen never moves, the bar is part of the bottom edge */
+ html,body{height:100%;overflow:hidden;touch-action:manipulation}
+-body{position:fixed;top:0;left:0;right:0;height:100dvh}
++/* Pinned to all four edges of the visible screen, with no height of its own to overshoot */
++body{position:fixed;top:0;right:0;bottom:0;left:0;height:auto}
+ #app{height:100%;min-height:0;padding:calc(env(safe-area-inset-top) + 8px) 0 0;gap:8px;overflow:hidden}
+-/* Installed on an iPhone, only 100vh reaches the very bottom of the glass */
+-@media (display-mode:standalone){body{height:100vh}}
+ .topbar{flex:none;padding:0 16px}
+ .page{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:0 16px 8px;overflow-y:auto;overscroll-behavior:contain}
+ .page>*{flex-shrink:0}
 diff --git a/docs/sw.js b/docs/sw.js
-index eaa3b7d..988bf70 100644
+index 988bf70..7b1370a 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v16',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
-+const C='golf-v17',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
+-const C='golf-v17',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
++const C='golf-v18',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
