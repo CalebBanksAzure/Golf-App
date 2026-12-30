@@ -60,7 +60,7 @@ export function restore(){
 export function saveName(){
   const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
   if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
-  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();ui.view='home';save();render();
+  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
 }
 export function addCourse(){
   const name=$('#name').value.trim(), count=+$('#count').value;

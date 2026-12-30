@@ -1,77 +1,53 @@
-diff --git a/docs/js/actions.js b/docs/js/actions.js
-index a691360..9bbd387 100644
---- a/docs/js/actions.js
-+++ b/docs/js/actions.js
-@@ -60,7 +60,7 @@ export function restore(){
- export function saveName(){
-   const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
-   if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
--  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();ui.view='home';save();render();
-+  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
- }
- export function addCourse(){
-   const name=$('#name').value.trim(), count=+$('#count').value;
-diff --git a/docs/js/state.js b/docs/js/state.js
-index 3eebbf6..5026488 100644
---- a/docs/js/state.js
-+++ b/docs/js/state.js
-@@ -2,7 +2,7 @@
- import {PARS,TWICE} from './clubs.js';
- const KEY='golf1';
- export const POINTS=['tee','front','middle','back'];
--export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',favs:[]};
-+export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
- try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
- export const ui={view:'home'};
- const GREEN=['front','middle','back'];
-diff --git a/docs/js/views/club.js b/docs/js/views/club.js
-index 9d872cc..c4dab15 100644
---- a/docs/js/views/club.js
-+++ b/docs/js/views/club.js
-@@ -2,7 +2,9 @@ import {S} from '../state.js';
- import {esc} from './shared.js';
+diff --git a/docs/css/styles.css b/docs/css/styles.css
+index 82bfd54..7f524ed 100644
+--- a/docs/css/styles.css
++++ b/docs/css/styles.css
+@@ -251,6 +251,23 @@ html,body{height:100%;overflow:hidden}
+ .holes span{display:flex;flex-direction:column;align-items:center}
+ .holes small{color:var(--soft);font-size:11px}
  
- export const clubView=()=>{
--  return `<h2>${esc(S.club||'My Club')}</h2>
--  <section class="card glass stack"><div class="tee"><span>Handicap Index</span><strong class="green">${esc(S.hcp)}</strong></div></section>
-+  return `<h2>My Handicap</h2>
-+  <section class="card glass stack"><div class="tee"><span>Handicap Index</span><strong class="green">${esc(S.hcp)}</strong></div>
-+    <div class="tee"><span>Club</span><strong>${esc(S.club||'-')}</strong></div>
-+    <div class="tee"><span>HNA number</span><strong>${esc(S.hna||'-')}</strong></div></section>
-   <button class="go" data-v="profile">Edit club and handicap</button>`;
- };
++/* Home: the handicap as a club membership card, with the number on a golf ball */
++.member{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:14px;text-align:left;cursor:pointer;overflow:hidden;
++  border:1px solid rgba(222,192,110,.65);border-radius:20px;background:linear-gradient(135deg,#1b5533,#0c3420 55%,#071f13);
++  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 22px rgba(0,0,0,.45)}
++.member:active{transform:scale(.99)}
++.who{min-width:0;padding:14px 0 14px 16px}
++.who b{display:block;font-size:19px;letter-spacing:-.01em}
++.who span{display:block;margin-top:2px;font-size:14px;color:#cfe0d4;overflow-wrap:anywhere}
++.ball{width:68px;height:68px;margin:10px 14px 10px 0;border-radius:50%;display:grid;place-items:center;color:#0c3420;
++  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.95) 0 30%,transparent 62%),
++    radial-gradient(circle,rgba(20,50,35,.13) 1.6px,transparent 2.2px) 0 0/8px 8px,
++    radial-gradient(circle at 40% 35%,#fff,#dfe5e0 70%,#b9c4bc);
++  box-shadow:0 5px 10px rgba(0,0,0,.5),inset -3px -5px 9px rgba(0,0,0,.2)}
++.ball strong{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
++.number{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:8px 16px;border-top:1px solid rgba(222,192,110,.4);background:rgba(0,0,0,.25);font-size:13px;color:#dec06e}
++.number span:last-child{color:#fff;font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums}
++
+ /* Rounds */
+ .round{display:grid;grid-template-columns:1fr auto 40px 40px;align-items:center;gap:8px;cursor:default}
+ .round small{display:block;color:var(--soft);font-size:13px}
 diff --git a/docs/js/views/home.js b/docs/js/views/home.js
-index b71aeac..7e026cc 100644
+index 7e026cc..e047593 100644
 --- a/docs/js/views/home.js
 +++ b/docs/js/views/home.js
-@@ -11,6 +11,6 @@ export function homeView(){
+@@ -11,6 +11,8 @@ export function homeView(){
    <div class="duo">
      <section class="card glass tile" data-v="stats"><b>${icon('trend')} Performance</b>
        <strong>${last.length?Math.round(avg('score')):'–'}</strong><small>${last.length?`Avg score, ${over>0?'+':''}${over.toFixed(1)} to par`:'No rounds yet'}</small><em>Last 10 rounds ›</em></section>
--    <section class="card glass tile" data-v="club"><b>${icon('courses')} My Club</b>
--      <strong>${esc(S.hcp)}</strong><small>${esc(S.club||'Add your club')}</small><em>Change handicap ›</em></section></div>`;
-+    <section class="card glass tile" data-v="club"><b>${icon('courses')} My Handicap</b>
-+      <strong>${esc(S.hcp)}</strong><small>${esc(S.club||'Add your club')}</small><em>HNA number: ${esc(S.hna||'add in Profile')}</em></section></div>`;
+-    <section class="card glass tile" data-v="club"><b>${icon('courses')} My Handicap</b>
+-      <strong>${esc(S.hcp)}</strong><small>${esc(S.club||'Add your club')}</small><em>HNA number: ${esc(S.hna||'add in Profile')}</em></section></div>`;
++    <section class="member" data-v="club">
++      <div class="who"><b>My Handicap</b><span>${esc(S.club||'Add your club in Profile')}</span></div>
++      <div class="ball" role="img" aria-label="Handicap ${esc(S.hcp==='-'?'not set':S.hcp)}"><strong>${esc(S.hcp)}</strong></div>
++      <div class="number"><span>HNA number</span><span>${esc(S.hna||'Not added')}</span></div></section></div>`;
  }
-diff --git a/docs/js/views/pages.js b/docs/js/views/pages.js
-index 5010106..810867a 100644
---- a/docs/js/views/pages.js
-+++ b/docs/js/views/pages.js
-@@ -26,6 +26,7 @@ export const coursesView=()=>`<h2>Courses</h2>${S.courses.map((c,i)=>`<button cl
-   <button class="go primary" data-c="-1">Add a course</button>`;
- export const profileView=()=>`<h2>Profile</h2><section class="form glass stack"><label class="field"><span>Your name</span><input id="who" value="${esc(S.name)}" maxlength="20"></label>
-   <label class="field"><span>My golf club</span><input id="club" value="${esc(S.club)}" maxlength="50"></label>
-+  <label class="field"><span>HNA membership number</span><input id="hna" value="${esc(S.hna||'')}" maxlength="20" inputmode="numeric"></label>
-   <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
-   <button class="go" data-a="saveName">Save profile</button></section>
-   <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
 diff --git a/docs/sw.js b/docs/sw.js
-index 8e8bc36..a7ca00b 100644
+index a7ca00b..eb8f5dc 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v37',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js'];
-+const C='golf-v38',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js'];
+-const C='golf-v38',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js'];
++const C='golf-v39',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
