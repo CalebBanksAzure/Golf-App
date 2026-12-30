@@ -292,3 +292,13 @@ button:active{transform:scale(.97);box-shadow:none;filter:brightness(1.2)}
 
 /* Marcellus draws a 1 like a capital I, so anything with a score or hole number uses the phone's own font */
 .screen[data-view=play] .holebar h2,.panel>strong,.ball strong,.total,.final strong{font-family:-apple-system,system-ui,sans-serif;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Course photo across the top of the phone. course.jpg is used when it is there, otherwise the graphite picture */
+body::before{background:
+  linear-gradient(rgba(14,15,17,.55),rgba(14,15,17,0) 16%,rgba(14,15,17,0) 34%,rgba(14,15,17,.82) 54%,var(--bg) 70%),
+  url(../course.jpg) center top/auto 68% no-repeat,
+  url(../bg-dark.jpg) 72% top/cover no-repeat,var(--bg)}
+
+/* Home sits a little higher, with more air between the buttons */
+.screen[data-view=home]{gap:clamp(10px,2vh,18px);padding-bottom:clamp(16px,5.5vh,52px)}
+.hello{margin-bottom:clamp(6px,2.4vh,22px)}
