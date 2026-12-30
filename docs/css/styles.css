@@ -186,10 +186,9 @@ td:last-child{font-size:18px}
 
 /* App shell: fills the phone, the page never moves, and the bottom bar sits under the screen area */
 html,body{height:100%;overflow:hidden}
-#app{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;max-width:440px;margin:0 auto;display:flex;flex-direction:column;
+#app{position:fixed;top:0;right:0;bottom:0;left:0;height:auto;min-height:0;max-width:440px;margin:0 auto;display:flex;flex-direction:column;
   padding-top:env(safe-area-inset-top)}
 /* Added to the home screen, iPhones can report dvh short of the real screen */
-@media (display-mode:standalone){#app{height:100vh}}
 .topbar{flex:none;padding:8px 16px 0}
 .screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .screen>*{flex-shrink:0}
