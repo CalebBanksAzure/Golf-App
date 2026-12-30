@@ -1,26 +1,281 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 5ca66b2..921aa44 100644
+index 921aa44..e3fa66c 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -186,10 +186,9 @@ td:last-child{font-size:18px}
+@@ -240,3 +240,23 @@ html,body{height:100%;overflow:hidden}
+ .screen[data-view=play] .stepper{gap:8px}
+ .screen[data-view=play] .score{min-width:44px;font-size:28px}
+ .screen[data-view=play] .stepper .primary{flex:1;width:auto;height:auto;min-height:44px;padding:4px 10px;border-radius:14px;font-size:16px;color:var(--ink)}
++
++/* Home tiles */
++.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
++.card.tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px;cursor:pointer}
++.tile b{font-size:15px;display:flex;align-items:center;gap:6px}
++.tile b .icon{width:20px;height:20px}
++.tile strong{font-size:38px;line-height:1.1;color:var(--green)}
++.tile small{color:var(--soft);font-size:13px;overflow-wrap:anywhere}
++.tile em{font-style:normal;font-size:13px}
++/* Rounds, and the card for HNA */
++.round{display:grid;grid-template-columns:1fr auto 40px 40px;align-items:center;gap:8px;cursor:default}
++.round small{display:block;color:var(--soft);font-size:13px}
++.round .mini{width:40px;min-height:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}
++.mini .icon{width:20px;height:20px}
++.mini.danger{color:#ff6b5c}
++.holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-bottom:10px}
++.holes span{display:flex;flex-direction:column;align-items:center}
++.holes small{color:var(--soft);font-size:11px}
++.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
++a.button{display:flex;align-items:center;justify-content:center;min-height:54px;border:1px solid var(--green);border-radius:14px;color:var(--ink);text-decoration:none;font-weight:700}
+diff --git a/docs/js/actions.js b/docs/js/actions.js
+index a3a7f7f..795e253 100644
+--- a/docs/js/actions.js
++++ b/docs/js/actions.js
+@@ -35,7 +35,9 @@ export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){
+ export function finish(){
+   if(!confirm('Save this round and start a new one?'))return;
+   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
+-  S.scores={};S.play=[];S.hole=0;ui.view='home';save();render();
++  const played=Object.keys(S.scores).length;
++  ui.held=S.rounds.length-1; ui.view=played?'hna':'home';
++  S.scores={};S.play=[];S.hole=0;save();render();
+ }
+ export function report(){
+   const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;
+@@ -52,7 +54,7 @@ export function restore(){
+ export function saveName(){
+   const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
+   if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
+-  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;ui.view='home';save();render();
++  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
+ }
+ export function addCourse(){
+   const name=$('#name').value.trim(), count=+$('#count').value;
+@@ -61,3 +63,13 @@ export function addCourse(){
+   if(S.courses.some(c=>c.name===name))return alert('That course is already saved');
+   S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});applyPars(S.courses.at(-1));ui.view='courses';save();render();
+ }
++export function saveRating(){
++  const c=S.courses.find(c=>c.name===S.rounds[ui.held].course), cr=+$('#cr').value.replace(',','.'), slope=+$('#slope').value;
++  if(!c)return alert('That course is no longer saved');
++  if(!(cr>=50&&cr<=85&&slope>=55&&slope<=155))return alert('Course rating is about 50 to 85, slope 55 to 155');
++  c.cr=cr;c.slope=slope;save();render();
++}
++export function copyCard(){
++  const r=S.rounds[ui.held];
++  navigator.clipboard?.writeText(`${r.course}, ${new Date(r.date).toLocaleDateString('en-GB')}\n`+Object.entries(r.scores).map(([h,v])=>`Hole ${+h+1}: ${v}`).join('\n')).catch(()=>{});
++}
+diff --git a/docs/js/main.js b/docs/js/main.js
+index e498585..8b45620 100644
+--- a/docs/js/main.js
++++ b/docs/js/main.js
+@@ -3,7 +3,7 @@ import {results,favRows} from './views/match.js';
+ import {gps,startGps,live,mark,watchTees} from './gps.js';
+ import {render} from './render.js';
+ import {loadCourses} from './coursedata.js';
+-import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,addCourse} from './actions.js';
++import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,addCourse,saveRating,copyCard} from './actions.js';
  
- /* App shell: fills the phone, the page never moves, and the bottom bar sits under the screen area */
- html,body{height:100%;overflow:hidden}
--#app{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;max-width:440px;margin:0 auto;display:flex;flex-direction:column;
-+#app{position:fixed;top:0;right:0;bottom:0;left:0;height:auto;min-height:0;max-width:440px;margin:0 auto;display:flex;flex-direction:column;
-   padding-top:env(safe-area-inset-top)}
- /* Added to the home screen, iPhones can report dvh short of the real screen */
--@media (display-mode:standalone){#app{height:100vh}}
- .topbar{flex:none;padding:8px 16px 0}
- .screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
- .screen>*{flex-shrink:0}
+ // Lets iPhones show the pressed state the moment a finger lands
+ document.addEventListener('touchstart',()=>{},{passive:true});
+@@ -25,6 +25,7 @@ setInterval(live,1000);
+ app.addEventListener('click',e=>{
+   const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e]'); if(!t||gps.marking)return;
+   const d=t.dataset;
++  if(d.i)ui.held=+d.i;
+   if(d.v){ui.view=d.v;ui.held=null;render();}
+   else if(d.e){ui.draft[d.e]=Math.max(1,ui.draft[d.e]+ +d.d);t.parentElement.querySelector('b').textContent=ui.draft[d.e];}
+   else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
+@@ -36,24 +37,12 @@ app.addEventListener('click',e=>{
+     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
+     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
+     saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},
+-    deleteRound:()=>{if(!confirm('Delete this round for good?'))return;S.rounds.splice(ui.held,1);ui.held=null;save();render();},
+-    closeRound:()=>{ui.held=null;render();},
++    deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
++    toHna:()=>{ui.view='hna';render();},saveRating,copyCard,
+     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
+ });
+ app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
+ 
+-// Press and hold a finished round. Moving the finger means scrolling, so that cancels it
+-let timer=null,x=0,y=0;
+-const stop=()=>clearTimeout(timer);
+-app.addEventListener('pointerdown',e=>{
+-  stop(); const r=e.target.closest('[data-r]'); if(!r||e.target.closest('button'))return;
+-  x=e.clientX;y=e.clientY;
+-  timer=setTimeout(()=>{ui.held=+r.dataset.r;navigator.vibrate?.(10);render();},500);
+-});
+-app.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)stop();});
+-for(const n of ['pointerup','pointercancel','scroll'])addEventListener(n,stop,{passive:true,capture:true});
+-app.addEventListener('contextmenu',e=>{if(e.target.closest('[data-r]'))e.preventDefault();});
+-
+ watchTees(go);
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+ navigator.storage?.persist?.();
+diff --git a/docs/js/render.js b/docs/js/render.js
+index 68c786b..2eed221 100644
+--- a/docs/js/render.js
++++ b/docs/js/render.js
+@@ -9,7 +9,9 @@ import {matchView} from './views/match.js';
+ import {homeView} from './views/home.js';
+ import {statsView,coursesView,profileView,addView,editView} from './views/pages.js';
+ 
+-const views={play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
++import {clubView,hnaView} from './views/club.js';
++
++const views={club:clubView,hna:hnaView,play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
+ const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
+ // Only the middle area scrolls. The bottom bar sits outside it, so it never moves
+ let shown='';
+diff --git a/docs/js/state.js b/docs/js/state.js
+index 0805ff9..b75aa00 100644
+--- a/docs/js/state.js
++++ b/docs/js/state.js
+@@ -2,7 +2,7 @@
+ import {PARS,TWICE} from './clubs.js';
+ const KEY='golf1';
+ export const POINTS=['tee','front','middle','back'];
+-export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',favs:[]};
++export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
+ try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
+ export const ui={view:'home'};
+ const GREEN=['front','middle','back'];
+diff --git a/docs/js/views/club.js b/docs/js/views/club.js
+new file mode 100644
+index 0000000..f311921
+--- /dev/null
++++ b/docs/js/views/club.js
+@@ -0,0 +1,33 @@
++import {S,ui,roundStats} from '../state.js';
++import {differential,courseHandicap,handicapIndex} from '../whs.js';
++import {esc} from './shared.js';
++
++const course=n=>S.courses.find(c=>c.name===n);
++// Only full rounds on a course with a rating and slope count towards the estimate
++export const estimate=()=>handicapIndex(roundStats().flatMap(r=>{const c=course(r.course);return r.holes===18&&c?.cr&&c?.slope?[differential(r.total,c.cr,c.slope)]:[];}));
++const day=d=>new Date(d).toLocaleDateString('en-GB');
++
++export const clubView=()=>{
++  const last=roundStats().at(-1), e=estimate();
++  return `<h2>${esc(S.club||'My Club')}</h2>
++  <section class="card glass stack"><div class="tee"><span>Handicap Index</span><strong class="green">${esc(S.hcp)}</strong></div>
++    <div class="tee"><span>HNA number</span><strong>${esc(S.hna||'-')}</strong></div>
++    <div class="tee"><span>App estimate</span><strong>${e??'-'}</strong></div>
++    <p class="label">The estimate needs 3 full rounds with course rating and slope. It is not your official handicap.</p></section>
++  <button class="go" data-v="profile">Edit club and handicap</button>
++  ${last?`<button class="go primary" data-a="toHna" data-i="${last.i}">Send latest round to HNA</button>`:''}`;
++};
++
++export const hnaView=()=>{
++  const r=S.rounds[ui.held], c=course(r.course), holes=Object.entries(r.scores);
++  const gross=holes.reduce((a,[,v])=>a+v,0), par=holes.reduce((a,[h])=>a+(c?.holes[h]?.par??4),0);
++  const rated=c?.cr&&c?.slope&&holes.length===18, index=parseFloat(S.hcp);
++  return `<h2>Send to HNA</h2><p class="label">${esc(r.course)}, ${day(r.date)}</p>
++  <section class="card glass"><div class="holes">${holes.map(([h,v])=>`<span><small>${+h+1}</small><b>${v}</b></span>`).join('')}</div>
++    <div class="tee"><span>Gross, ${holes.length} holes</span><strong class="green">${gross}</strong></div>
++    ${rated?`<div class="tee"><span>Score differential</span><strong>${differential(gross,c.cr,c.slope)}</strong></div>${isNaN(index)?'':`<div class="tee"><span>Course handicap</span><strong>${courseHandicap(index,c.cr,c.slope,par)}</strong></div>`}`:''}</section>
++  <section class="form glass"><div class="pair"><label class="field"><span>Course rating</span><input id="cr" inputmode="decimal" value="${c?.cr??''}"></label><label class="field"><span>Slope</span><input id="slope" inputmode="numeric" value="${c?.slope??''}"></label></div>
++    <button class="go" data-a="saveRating">Save rating from the scorecard</button></section>
++  <a class="go primary button" href="https://www.handicaps.co.za" target="_blank" rel="noopener" data-a="copyCard">Copy card and open HNA</a>
++  <p class="label">Log in there and enter these holes. Then put your new index in Profile.</p>`;
++};
+diff --git a/docs/js/views/home.js b/docs/js/views/home.js
+index 2357a4a..387fbfe 100644
+--- a/docs/js/views/home.js
++++ b/docs/js/views/home.js
+@@ -1,26 +1,16 @@
+ import {S,course,roundStats} from '../state.js';
+ import {esc,icon} from './shared.js';
+ 
+-const one=n=>n.toFixed(1);
+-function chart(v){
+-  if(v.length<2)return '';
+-  const lo=Math.min(...v),span=Math.max(...v)-lo||1;
+-  const pts=v.map((n,i)=>[6+i*308/(v.length-1),62-(n-lo)/span*52]);
+-  const line=pts.map(p=>p.join(',')).join(' ');
+-  return `<svg class="chart" viewBox="0 0 320 72" role="img" aria-label="Score for each recent round"><polygon points="6,72 ${line} 314,72" fill="#7ee84a" opacity=".18"/><polyline points="${line}" fill="none" stroke="#7ee84a" stroke-width="2"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#7ee84a" stroke-width="2"/>`).join('')}</svg>`;
+-}
+ export function homeView(){
+-  const h=new Date().getHours(), r=roundStats(), last=r.slice(-10), prev=r.slice(-20,-10);
+-  const avg=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length;
+-  const diff=last.length&&prev.length?avg(last,'score')-avg(prev,'score'):null;
+-  const over=last.length?avg(last,'over'):null;
++  const h=new Date().getHours(), last=roundStats().slice(-10);
++  const avg=k=>last.reduce((t,x)=>t+x[k],0)/last.length, over=last.length?avg('over'):0;
+   const going=S.play.length&&course();
+   return `<header class="top"><img src="logo.png" alt="Golf Guide. Play, track, improve"><button data-v="profile" aria-label="Settings">${icon('gear')}</button></header>
+   <div class="hello"><h1>Good ${h<12?'Morning':h<18?'Afternoon':'Evening'}, <span>${esc(S.name)}</span></h1><p>Ready to hit some balls?</p></div>
+   <button class="go primary start" data-a="${going?'resume':'match'}"><img src="golfer.png" alt=""><span>${going?'Resume Round':'Start Round'}</span><span>›</span></button>
+-  <section class="card glass tappable" data-v="stats"><div class="head"><b>${icon('trend')} Your Performance</b><button data-v="stats">Last 10 Rounds ›</button></div>
+-  ${last.length?`<div class="perf"><div class="ring">${Math.round(avg(last,'score'))}<small>Avg Score</small></div>
+-    <div><b>${diff===null?'–':(diff>0?'↑ ':'↓ ')+one(Math.abs(diff))}</b><span class="label">vs Previous 10</span></div>
+-    <div><b>${over>0?'+':''}${one(over)}</b><span class="label">Avg to Par</span></div></div>${chart(last.map(x=>x.score))}
+-    <p class="label">Scores shown per 18 holes</p>`:'<p class="label">Finish a round to see your scores here.</p>'}</section>`;
++  <div class="duo">
++    <section class="card glass tile" data-v="stats"><b>${icon('trend')} Performance</b>
++      <strong>${last.length?Math.round(avg('score')):'–'}</strong><small>${last.length?`Avg score, ${over>0?'+':''}${over.toFixed(1)} to par`:'No rounds yet'}</small><em>Last 10 rounds ›</em></section>
++    <section class="card glass tile" data-v="club"><b>${icon('courses')} My Club</b>
++      <strong>${esc(S.hcp)}</strong><small>${esc(S.club||'Add your club')}</small><em>Handicap and HNA ›</em></section></div>`;
+ }
+diff --git a/docs/js/views/pages.js b/docs/js/views/pages.js
+index f28f220..fef3b41 100644
+--- a/docs/js/views/pages.js
++++ b/docs/js/views/pages.js
+@@ -1,9 +1,20 @@
+ import {S,ui,roundStats} from '../state.js';
+ import {esc} from './shared.js';
+ 
++function chart(v){
++  if(v.length<2)return '';
++  const lo=Math.min(...v),span=Math.max(...v)-lo||1;
++  const pts=v.map((n,i)=>[6+i*308/(v.length-1),62-(n-lo)/span*52]);
++  const line=pts.map(p=>p.join(',')).join(' ');
++  return `<svg class="chart" viewBox="0 0 320 72" role="img" aria-label="Score for each recent round"><polygon points="6,72 ${line} 314,72" fill="#7ee84a" opacity=".18"/><polyline points="${line}" fill="none" stroke="#7ee84a" stroke-width="2"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#7ee84a" stroke-width="2"/>`).join('')}</svg>`;
++}
++const PENCIL='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5v15h15v-8M17 3l4 4-9 9H8v-4z"/></svg>';
++
+ export const statsView=()=>{
+-  const r=roundStats().reverse();
+-  return `<h2>Stats</h2>${r.length?'<p class="label">Press and hold a round to edit or delete it.</p>':''}<section class="card glass stack">${r.length?r.map(x=>`<div class="round" data-r="${x.i}"><div class="tee"><div><strong>${esc(x.course)}</strong><small>${new Date(x.date).toLocaleDateString('en-GB')}, ${x.holes} holes</small></div><strong class="green">${x.total}</strong></div>${ui.held===x.i?`<div class="actions"><button data-a="editRound">Edit</button><button class="danger" data-a="deleteRound">Delete</button><button data-a="closeRound">Cancel</button></div>`:''}</div>`).join(''):'<p class="label">No finished rounds yet.</p>'}</section>`;
++  const r=roundStats(), last=r.slice(-10).map(x=>x.score);
++  return `<h2>Stats</h2>${last.length>1?`<section class="card glass">${chart(last)}<p class="label">Last ${last.length} rounds, per 18 holes</p></section>`:''}
++  <section class="card glass stack">${r.length?r.reverse().map(x=>`<div class="round"><div><strong>${esc(x.course)}</strong><small>${new Date(x.date).toLocaleDateString('en-GB')}, ${x.holes} holes</small></div><strong class="green">${x.total}</strong>
++    <button class="mini" data-a="editRound" data-i="${x.i}" aria-label="Edit round">${PENCIL}</button><button class="mini danger" data-a="deleteRound" data-i="${x.i}" aria-label="Delete round">✕</button></div>`).join(''):'<p class="label">No finished rounds yet.</p>'}</section>`;
+ };
+ export const editView=()=>{
+   const r=S.rounds[ui.held];
+@@ -14,6 +25,8 @@ export const editView=()=>{
+ export const coursesView=()=>`<h2>Courses</h2>${S.courses.map((c,i)=>`<button class="go" data-c="${i}">${esc(c.name)} (${c.count||c.holes.length} holes) ›</button>`).join('')}
+   <button class="go primary" data-c="-1">Add a course</button>`;
+ export const profileView=()=>`<h2>Profile</h2><section class="form glass stack"><label class="field"><span>Your name</span><input id="who" value="${esc(S.name)}" maxlength="20"></label>
++  <label class="field"><span>My golf club</span><input id="club" value="${esc(S.club)}" maxlength="50"></label>
++  <label class="field"><span>HNA number</span><input id="hna" value="${esc(S.hna)}" maxlength="20" inputmode="numeric"></label>
+   <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
+   <button class="go" data-a="saveName">Save profile</button></section>
+   <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
+diff --git a/docs/js/whs.js b/docs/js/whs.js
+new file mode 100644
+index 0000000..245385a
+--- /dev/null
++++ b/docs/js/whs.js
+@@ -0,0 +1,10 @@
++// World Handicap System sums. HNA's own figure is the official one
++export const differential=(gross,cr,slope)=>Math.round((113/slope)*(gross-cr)*10)/10;
++export const courseHandicap=(index,cr,slope,par)=>Math.round(index*slope/113+(cr-par));
++// Uses the latest 20 differentials; with fewer, fewer count and some are adjusted down
++export function handicapIndex(all){
++  const d=all.slice(-20).sort((a,b)=>a-b), n=d.length;
++  if(n<3)return null;
++  const [use,adj]=n===3?[1,-2]:n===4?[1,-1]:n===5?[1,0]:n===6?[2,-1]:n<9?[2,0]:n<12?[3,0]:n<15?[4,0]:n<17?[5,0]:n<19?[6,0]:n<20?[7,0]:[8,0];
++  return Math.min(54,Math.round((d.slice(0,use).reduce((a,b)=>a+b,0)/use+adj)*10)/10);
++}
 diff --git a/docs/sw.js b/docs/sw.js
-index d8e5df6..b3be878 100644
+index b3be878..567464b 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v29',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json'];
-+const C='golf-v30',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json'];
+-const C='golf-v30',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json'];
++const C='golf-v31',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/whs.js','js/views/club.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
