@@ -6,7 +6,7 @@ const P={gear:'M10.5 2h3l.5 3 2 .9 2.6-1.8 2 2L18.900 8.700l.8 2 3 .5v2.600l-3 .
   next:'M5 12h14M13 6l6 6-6 6',card:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',game:'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 5a3 3 0 010 6M18 14c3 .5 4 2.5 4 6',setup:'M4 7h16M4 17h16M9 4v6M15 14v6'};
 export const icon=n=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 export const nav=()=>{
-  const tabs=['play','card','setup'].includes(ui.view)?['home','play','card','game']:['home','stats','courses','profile','game'];
+  const tabs=['play','card','setup'].includes(ui.view)?['home','play','card','game']:['home','stats','game','courses','profile'];
   return `<nav class="nav glass">${tabs.map(v=>`<button data-v="${v}" ${ui.view===v?'aria-current="page"':''}>${icon(v)}${v==='game'&&liveDot()?'<i class="dot" aria-label="Live"></i>':''}${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</nav>`;
 };
 export const holeBar=()=>`<header class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><h2>Hole ${S.hole+1}</h2><button data-a="nxt" aria-label="Next hole">›</button></header>`;
