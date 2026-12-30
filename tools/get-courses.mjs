@@ -1,11 +1,16 @@
 // Downloads the hole maps for our courses into docs/courses.json. Run: node tools/get-courses.mjs
-import {writeFileSync} from 'node:fs';
+// For one course only: node tools/get-courses.mjs camelot
+import {readFileSync,writeFileSync} from 'node:fs';
 import {addTrees} from './trees.mjs';
-import {LENGTHS} from '../docs/js/clubs.js';
+import {LENGTHS,TWICE} from '../docs/js/clubs.js';
 import {fits,lineLength} from '../docs/js/geo.js';
-const BOX='-30.15,30.80,-29.70,31.15';
-const WANT={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i,
-  'Windsor Park Golf Course':/windsor/i,'Amanzimtoti Country Club':/amanzimtoti/i};
+const BOX='-30.15,30.75,-29.70,31.15';
+const ALL={'Durban Country Club - Beachwood':/beachwood/i,'Royal Durban Golf Club':/royal durban/i,'Bluff National Park Golf Club':/bluff national/i,
+  'Windsor Park Golf Course':/windsor/i,'Amanzimtoti Country Club':/amanzimtoti/i,
+  'Camelot Country Club':/camelot/i};
+const only=(process.argv[2]||'').toLowerCase();
+const WANT=Object.fromEntries(Object.entries(ALL).filter(([name])=>name.toLowerCase().includes(only)));
+if(!Object.keys(WANT).length){console.log(`No course in the list is called ${only}.`);process.exit(1);}
 async function ask(query){
   for(let go=1;;go++){
     const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',
@@ -58,7 +63,7 @@ for(const [name,match] of Object.entries(WANT)){
   }
   const real=holes.filter(Boolean), count=real.length;
   // With scorecard lengths to check against, a course with some holes unmapped is still worth saving
-  const keep=count===18||(!!card&&count>=9);
+  const keep=count===18||((!!card||TWICE.includes(name))&&count>=9);
   if(keep){
     // Fairways, bunkers and tee boxes belong to whichever hole they sit closest to
     for(const e of all){
@@ -85,10 +90,13 @@ for(const [name,match] of Object.entries(WANT)){
     console.log(`  tree patches found: ${real.reduce((a,h)=>a+h.canopy.length,0)}${missed?` (${missed} spots had no picture)`:''}`);
   }
   if(!keep){console.log('  Not saved, it needs all 18 holes');continue;}
-  out[name]=Array.from({length:18},(_,i)=>holes[i]||null);
+  // Nine greens played twice: a back nine hole with no map of its own uses the front nine one
+  out[name]=Array.from({length:18},(_,i)=>holes[i]||(TWICE.includes(name)&&holes[i%9])||null);
   const gaps=out[name].flatMap((h,i)=>h?[]:i+1);
   if(gaps.length)console.log(`  No map that matches the scorecard for holes ${gaps.join(' ')}. Set those up in the app`);
 }
 if(!Object.keys(out).length){console.log('Nothing saved.');process.exit(1);}
-writeFileSync(new URL('../docs/courses.json',import.meta.url),JSON.stringify(out));
+// Courses that were not downloaded this time keep the map they already have
+const file=new URL('../docs/courses.json',import.meta.url);
+writeFileSync(file,JSON.stringify({...JSON.parse(readFileSync(file,'utf8')),...out}));
 console.log('Saved to docs/courses.json');
