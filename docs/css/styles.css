@@ -376,3 +376,7 @@ body *{font-family:var(--display)}
 .screen[data-view=play] .holebar h2,.screen:is([data-view=card],[data-view=setup],[data-view=done]) :is(h2,h3),
 .screen[data-view=play] .yards b,.screen[data-view=play] .score,.screen[data-view=card] .total,
 .screen[data-view=done] :is(.holes b,.grand strong){font-weight:700}
+
+/* HNA number, on the card and while typing it: a plain font so every digit is clear */
+.number span:last-child,#hna{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-synthesis-weight:auto;font-size:16px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+#hna{font-size:20px}
