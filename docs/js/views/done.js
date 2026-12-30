@@ -11,6 +11,6 @@ function card(name,scores){
 export function doneView(){
   const r=S.rounds[ui.held];
   return `<h2>${esc(r.course)}</h2><p class="label">Round saved, ${new Date(r.date).toLocaleDateString('en-GB')}</p>
-  ${card(S.name,r.scores)}${r.partner?card(r.partner.name,r.partner.scores):''}
+  ${card(S.name,r.scores)}${(r.others||(r.partner?[r.partner]:[])).map(p=>card(p.name,p.scores)).join('')}
   <button class="go primary" data-v="home">Done</button>`;
 }

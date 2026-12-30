@@ -337,3 +337,10 @@ body::before{background:linear-gradient(rgba(14,15,17,0) 52%,rgba(14,15,17,.55) 
 .holes small{font-size:13px;color:var(--soft)}
 .grand{margin:12px 0 0;text-align:center;color:var(--soft);font-size:14px}
 .grand strong{font-size:56px;line-height:1.1;color:var(--green)}
+
+/* Lobby: who is in, then scan and start side by side */
+.roster{margin:0;padding-left:22px;font-size:18px;line-height:2}
+.roster small{margin-left:8px;font-size:12px;color:var(--green)}
+.pair{display:flex;gap:10px}
+.pair .go{flex:1}
+.versus td,.versus th{padding-left:2px;padding-right:2px}

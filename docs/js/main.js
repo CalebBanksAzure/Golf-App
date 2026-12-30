@@ -17,7 +17,7 @@ async function startScan(){
   ui.scanning=true;render();
   try{await scan($('#cam'),async code=>{
     ui.scanning=false;
-    try{await join(code);ui.pick=null;ui.view='match';}catch(e){failed(e);}
+    try{await join(code);ui.view='game';}catch(e){failed(e);}
     render();
   });}catch{ui.scanning=false;render();alert('Could not open the camera. Allow camera access and try again.');}
 }
@@ -54,7 +54,7 @@ app.addEventListener('click',e=>{
     deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
     endGame,scan:startScan,stopScan:()=>{stopCamera();ui.scanning=false;render();},
     showCode:async()=>{try{await showCode();}catch(e){failed(e);}render();},
-    leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm('End the live game for both of you?'))return;leave();render();},
+    leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;leave();render();},
     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
 });
 app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
