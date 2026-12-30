@@ -41,7 +41,8 @@ export function endGame(){S.scores={};S.play=[];S.hole=0;S.toTee=false;ui.view='
 export function finish(){
   if(!confirm('Save this round and start a new one?'))return;
   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
-  ui.view='home';
+  // A card with no scores has nothing to show
+  ui.held=S.rounds.length-1; ui.view=Object.keys(S.scores).length?'done':'home';
   S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();
 }
 export function report(){

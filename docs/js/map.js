@@ -2,7 +2,17 @@
 import {metres,world,fromWorld} from './geo.js';
 import {drawHole,flag,teeMarkers} from './art.js';
 import {source,photoFailed,hasMapTiler,LOGO} from './imagery.js';
-const tiles=new Map();
+const tiles=new Map(), broken=new Set();
+// Painting a hole is the slow part, so the last few paintings are kept
+const painted=new Map();
+function painting(key,W,H,paint){
+  let c=painted.get(key);
+  if(c)painted.delete(key);
+  else{c=document.createElement('canvas');c.width=W;c.height=H;paint(c.getContext('2d'));}
+  painted.set(key,c);
+  if(painted.size>4)painted.delete(painted.keys().next().value);
+  return c;
+}
 // Opens on MapTiler's photo when there is a key, otherwise on the drawn map. ◐ switches until reopened
 let style=hasMapTiler?'photo':'drawn';
 let again=null;
@@ -54,15 +64,23 @@ function tile(url){
     img=new Image();
     // Keeps Esri's saved copies small, and lets MapTiler check which site is asking
     img.crossOrigin='anonymous';
-    img.onload=()=>again?.();img.onerror=()=>{photoFailed(url);again?.();setTimeout(()=>tiles.delete(url),5000);};
+    img.onload=()=>{broken.delete(url);again?.();};img.onerror=()=>{broken.add(url);photoFailed(url);again?.();setTimeout(()=>tiles.delete(url),5000);};
     img.src=url;tiles.set(url,img);
     if(tiles.size>150)tiles.delete(tiles.keys().next().value);
   }
   return img.complete&&img.naturalWidth?img:null;
 }
+let shownHole='', waiting=0;
 export function drawMap(cv,h,fix,d){
   again=()=>{cv.dataset.key='';if(cv.isConnected)drawMap(cv,h,fix,d);};
   if(!cv.onpointerdown)controls(cv);
+  clearTimeout(waiting);
+  const next=`${h.middle?.lat},${h.middle?.lon}`;
+  if(next===shownHole)return draw(cv,h,fix,d);
+  // A new hole waits a moment, so the buttons answer at once and tapping through holes only draws the last one
+  waiting=setTimeout(()=>{if(cv.isConnected){shownHole=next;draw(cv,h,fix,d);}},120);
+}
+function draw(cv,h,fix,d){
   const dpr=Math.min(devicePixelRatio||1,2), W=Math.round(cv.clientWidth*dpr), H=Math.round(cv.clientHeight*dpr);
   if(!W||!H||!h.tee||!h.middle)return;
   const name=`${h.middle?.lat},${h.middle?.lon}`;
@@ -79,9 +97,12 @@ export function drawMap(cv,h,fix,d){
   const m2=up?world(h.flag):m, f2=up?world(h.middle):f;
   // Never zoom in closer than about 70 m, or the picture turns to mush
   const min=70/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256);
-  const length=Math.max(Math.hypot(m2.x-f2.x,m2.y-f2.y),min);
+  // Following the player moves in small steps, so most GPS updates can reuse the painting
+  const follow=on&&!up, far=Math.max(Math.hypot(m2.x-f2.x,m2.y-f2.y),min);
+  const length=follow?1.08**Math.round(Math.log(far)/Math.log(1.08)):far;
   let scale=H*(up?.45:.5)/length*view.zoom;
-  const turn=-Math.PI/2-Math.atan2(m2.y-f2.y,m2.x-f2.x), c=Math.cos(turn), s=Math.sin(turn);
+  const exact=-Math.PI/2-Math.atan2(m2.y-f2.y,m2.x-f2.x), step=Math.PI/60;
+  const turn=follow?Math.round(exact/step)*step:exact, c=Math.cos(turn), s=Math.sin(turn);
   let ax=W/2+view.x, ay=H*.38+view.y;
   if(up){
     // Hold the tee still, and zoom out until the player is on the screen too
@@ -104,17 +125,27 @@ export function drawMap(cv,h,fix,d){
   if(photo?.maptiler&&!logo){logo=new Image();logo.src=LOGO;logo.alt='MapTiler';logo.className='maplogo';box.append(logo);}
   if(logo)logo.hidden=!photo?.maptiler;
   // The drawn map also goes under the photo, so there is still a map without signal
-  if(d?.line)drawHole(g,d,screen,scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),W,H,turn);
-  if(!drawn){
+  const underlay=()=>{
+    if(!d?.line)return;
+    const key=[name,!!h.walk,W,H,scale.toPrecision(5),Math.round(ax),Math.round(ay),turn.toFixed(3)].join();
+    g.drawImage(painting(key,W,H,p=>drawHole(p,d,screen,scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),W,H,turn)),0,0);
+  };
+  if(drawn)underlay();
+  else{
     const z=Math.max(14,Math.min(photo.max,Math.round(Math.log2(scale)))), size=256/2**z;
     const corners=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>{const dx=x-ax,dy=y-ay;return [m.x+(dx*c+dy*s)/scale,m.y+(dy*c-dx*s)/scale];});
     const range=i=>{const v=corners.map(p=>p[i]);return [Math.floor(Math.min(...v)/size),Math.floor(Math.max(...v)/size)];};
     const [x0,x1]=range(0),[y0,y1]=range(1);
+    const wanted=[];
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)wanted.push([x,y,photo.url(z,x,y)]);
+    // Only paint the drawn hole under the photo when pictures are failing, for example with no signal
+    if(wanted.some(([,,url])=>broken.has(url)))underlay();
+    else{g.fillStyle='#4a5a32';g.fillRect(0,0,W,H);}
     g.setTransform(c,s,-s,c,ax,ay);
     // A little brighter and richer, so the fairways stand out in sunlight
     g.filter='saturate(1.15) contrast(1.05) brightness(1.08)';
-    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
-      const img=tile(photo.url(z,x,y));
+    for(const [x,y,url] of wanted){
+      const img=tile(url);
       if(img)g.drawImage(img,(x*size-m.x)*scale,(y*size-m.y)*scale,size*scale+1,size*scale+1);
     }
   }
