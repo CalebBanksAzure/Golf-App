@@ -25,7 +25,7 @@ function paint(head,body,foot){
   shown=ui.view;
 }
 export function render(){
-  if(ui.view==='match'){paint(back,matchView(),'');return;}
+  if(ui.view==='match'){paint(back,matchView(),nav());return;}
   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
   applyMap(course());
   const arrived=walking()?'<button class="back arrived" data-a="arrived">Switch to hole</button>':'';

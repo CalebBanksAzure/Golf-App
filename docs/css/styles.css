@@ -352,3 +352,7 @@ body::before{background:linear-gradient(rgba(14,15,17,0) 52%,rgba(14,15,17,.55) 
 /* Black number on the ball, and a clean white capital label beside it */
 .ball strong{color:#15161a;text-shadow:none}
 .hlabel{font:700 12px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff}
+
+/* Name card: a bigger gold name, with the club set a little lower */
+.member .who b{font-size:25px;line-height:1.2;color:var(--green)}
+.member .who span{margin-top:8px}
