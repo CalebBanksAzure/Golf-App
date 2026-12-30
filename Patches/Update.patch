@@ -1,68 +1,235 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index d976f28..03c5b1d 100644
+index 03c5b1d..27689de 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -326,3 +326,14 @@ body::before{background:linear-gradient(rgba(14,15,17,0) 52%,rgba(14,15,17,.55)
- .versus .sum td{font-weight:700;color:var(--green)}
- .lead{font-size:18px;color:var(--green)}
- .versus td:last-child{font-size:inherit;font-weight:inherit}
+@@ -337,3 +337,10 @@ body::before{background:linear-gradient(rgba(14,15,17,0) 52%,rgba(14,15,17,.55)
+ .holes small{font-size:13px;color:var(--soft)}
+ .grand{margin:12px 0 0;text-align:center;color:var(--soft);font-size:14px}
+ .grand strong{font-size:56px;line-height:1.1;color:var(--green)}
 +
-+/* Finish screen: three holes across with thin white dividers, total underneath */
-+.result h3{font:400 20px/1.3 var(--display);text-align:center;margin:0 0 6px}
-+.holes{display:grid;grid-template-columns:repeat(3,1fr)}
-+.holes div{padding:12px 0;text-align:center;border-bottom:1px solid rgba(255,255,255,.28)}
-+.holes div:not(:nth-child(3n+1)){border-left:1px solid rgba(255,255,255,.28)}
-+.holes b,.grand strong{display:block;font-family:-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-+.holes b{font-size:28px;line-height:1.1}
-+.holes small{font-size:13px;color:var(--soft)}
-+.grand{margin:12px 0 0;text-align:center;color:var(--soft);font-size:14px}
-+.grand strong{font-size:56px;line-height:1.1;color:var(--green)}
++/* Lobby: who is in, then scan and start side by side */
++.roster{margin:0;padding-left:22px;font-size:18px;line-height:2}
++.roster small{margin-left:8px;font-size:12px;color:var(--green)}
++.pair{display:flex;gap:10px}
++.pair .go{flex:1}
++.versus td,.versus th{padding-left:2px;padding-right:2px}
+diff --git a/docs/js/live.js b/docs/js/live.js
+index 449ff2a..0d2c6a4 100644
+--- a/docs/js/live.js
++++ b/docs/js/live.js
+@@ -1,4 +1,4 @@
+-// Live game: two phones share one match through Firebase. The state is saved on the phone and resent until it arrives
++// Live game: up to four phones share one match through Firebase. The state is saved on the phone and resent until it arrives
+ import {S,ui,save,applyPars} from './state.js';
+ import {LIVE_DB} from './config.js';
+ 
+@@ -13,22 +13,37 @@ async function call(path,method='GET',body){
+ const myName=()=>S.name.trim().split(/\s+/)[0];
+ const pack=scores=>Object.fromEntries(Object.entries(scores).map(([h,v])=>['h'+h,v]));
+ const unpack=scores=>Object.fromEntries(Object.entries(scores||{}).map(([k,v])=>[+k.slice(1),Number(v)]));
+-export const liveDot=()=>!!S.live&&!(S.live.finished&&S.live.other?.done);
++export const MAX=4;
++// Sessions saved by the two-player version cannot be carried over
++if(S.live&&S.live.v!==2)S.live=null;
++const newCode=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
++// Everyone still in the game, lobby leader first
++export const players=()=>Object.entries(S.live?.players||{}).filter(([,p])=>!p.left).sort((a,b)=>a[1].n-b[1].n).map(([id,p])=>({id,...p}));
++export const others=()=>players().filter(p=>p.id!==S.live.id);
++export const liveDot=()=>!!S.live&&!(S.live.finished&&others().every(p=>p.done));
++const read=list=>Object.fromEntries(Object.entries(list||{}).map(([id,p])=>[id,{...p,scores:unpack(p.scores)}]));
++const cards=()=>others().map(p=>({name:p.name,scores:p.scores||{}}));
+ const busy=()=>Object.keys(S.scores).length&&!confirm('This clears the unfinished card. Continue?');
+ 
+-// The phone that shows the QR code joins the match of the phone that scans it
++// A phone that shows its QR code joins the lobby of the phone that scans it
+ export async function showCode(){
+   if(busy())return false;
+-  const code=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
++  const code=newCode();
+   await call(`${code}/guest`,'PATCH',{name:myName()});
+-  S.scores={};S.play=[];S.live={code,role:'guest',state:'qr'};save();
++  S.scores={};S.play=[];S.live={v:2,code,role:'guest',state:'qr',players:{}};save();
+   return true;
+ }
+-export async function join(code){
+-  const game=await call(code);
++export async function join(qr){
++  const game=await call(qr);
+   if(!game?.guest||game.host||game.ended)throw new Error('That QR code is no longer open');
+-  await call(`${code}/host`,'PATCH',{name:myName()});
+-  S.live={code,role:'host',state:'joined',other:{name:game.guest.name,scores:{}}};save();
++  // The first scan opens the lobby and makes this phone the leader
++  const l=S.live||{v:2,code:newCode(),id:'host',role:'host',state:'joined',players:{host:{name:myName(),n:0}}};
++  if(players().length>=MAX)throw new Error('That QR code cannot be added: the game is full');
++  const id=qr.slice(0,8), them={name:game.guest.name,n:Object.keys(l.players).length||1};
++  if(!S.live)await call(`${l.code}/players/host`,'PUT',l.players.host);
++  await call(`${l.code}/players/${id}`,'PUT',them);
++  await call(`${qr}/host`,'PATCH',{lobby:l.code});
++  l.players[id]=them;S.live=l;save();
+ }
+ // The scanner has pressed Start: remember the match so it can be sent
+ export function shareMatch(c){
+@@ -37,16 +52,19 @@ export function shareMatch(c){
+   S.live.match={course:c.name,count:c.count,play:S.play,pars:c.holes.slice(0,c.count).map(h=>h.par)};
+   S.live.state='live';S.live.date=null;save();
+ }
+-// My card is saved: keep following the partner until the game is closed
++// My card is saved: keep following the others until the game is closed
+ export function finishLive(round){
+   if(S.live?.state!=='live'||S.live.finished)return;
+   Object.assign(S.live,{finished:true,mine:round.scores,date:round.date});
+-  if(S.live.other)round.partner={name:S.live.other.name,scores:S.live.other.scores};
++  round.others=cards();
+ }
+ export function leave(){
+   const l=S.live;if(!l)return;
+-  // Leaving before finishing ends the match for both phones
+-  if(!l.finished)call(l.code,'PATCH',{ended:true}).catch(()=>{});
++  // The leader leaving ends the match for everyone. Anyone else only takes themselves out
++  if(!l.finished&&l.state!=='qr'){
++    if(l.role==='host')call(l.code,'PATCH',{ended:true}).catch(()=>{});
++    else call(`${l.code}/players/${l.id}`,'PATCH',{left:true}).catch(()=>{});
++  }else if(l.state==='qr')call(l.code,'PATCH',{ended:true}).catch(()=>{});
+   S.live=null;save();
+ }
+ function begin(m){
+@@ -66,20 +84,23 @@ export async function sync(redraw){
+     if(l.match){
+       if(l.role==='host'&&!l.matchSent){await call(`${l.code}/match`,'PUT',l.match);l.matchSent=true;save();}
+       const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),done:!!l.finished}, text=JSON.stringify(me);
+-      if(text!==l.sent){await call(`${l.code}/${l.role}`,'PATCH',me);l.sent=text;save();}
++      if(text!==l.sent){await call(`${l.code}/players/${l.id}`,'PATCH',me);l.sent=text;save();}
+     }
+     const game=await call(l.code);
+     if(S.live!==l)return;
+-    const before=JSON.stringify([l.state,l.other]);
++    const before=JSON.stringify([l.state,l.players]);
+     if(!game||(game.ended&&!l.finished)){S.live=null;save();redraw(true);alert('The live game was ended. Your own scores are still on your card.');return;}
+-    const them=game[l.role==='host'?'guest':'host'];
+-    if(them)l.other={name:them.name,scores:unpack(them.scores),done:!!them.done};
+-    if(l.state==='qr'&&game.host)l.state='waiting';
++    if(l.state==='qr'){
++      if(!game.host?.lobby)return;
++      // Scanned: move from my own QR code to the leader's lobby
++      Object.assign(l,{id:l.code.slice(0,8),code:game.host.lobby,state:'waiting'});save();redraw(false);return;
++    }
++    l.players=read(game.players);
+     let started=false;
+     if(l.role==='guest'&&game.match&&!l.match){begin(game.match);started=true;}
+     const round=l.date&&S.rounds.find(r=>r.date===l.date);
+-    if(round&&l.other)round.partner={name:l.other.name,scores:l.other.scores};
+-    if(started||JSON.stringify([l.state,l.other])!==before){save();redraw(started);}
++    if(round)round.others=cards();
++    if(started||JSON.stringify([l.state,l.players])!==before){save();redraw(started);}
+   }catch{/* no signal: try again shortly */}
+   finally{running=false;}
+ }
 diff --git a/docs/js/main.js b/docs/js/main.js
-index 2f4d409..276ccab 100644
+index 276ccab..8043e72 100644
 --- a/docs/js/main.js
 +++ b/docs/js/main.js
-@@ -11,7 +11,7 @@ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste
- document.addEventListener('touchstart',()=>{},{passive:true});
- const app=$('#app');
- // Redraw only where the live game shows, so typing and map screens are left alone
--function redraw(changed){if(changed||(ui.view==='game'&&!ui.scanning))render();}
-+function redraw(changed){if(changed||(['game','done'].includes(ui.view)&&!ui.scanning))render();}
- const failed=e=>alert(e?.message?.startsWith('That QR')?e.message:'Could not connect. Check your signal and try again.');
- async function startScan(){
+@@ -17,7 +17,7 @@ async function startScan(){
    ui.scanning=true;render();
+   try{await scan($('#cam'),async code=>{
+     ui.scanning=false;
+-    try{await join(code);ui.pick=null;ui.view='match';}catch(e){failed(e);}
++    try{await join(code);ui.view='game';}catch(e){failed(e);}
+     render();
+   });}catch{ui.scanning=false;render();alert('Could not open the camera. Allow camera access and try again.');}
+ }
+@@ -54,7 +54,7 @@ app.addEventListener('click',e=>{
+     deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
+     endGame,scan:startScan,stopScan:()=>{stopCamera();ui.scanning=false;render();},
+     showCode:async()=>{try{await showCode();}catch(e){failed(e);}render();},
+-    leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm('End the live game for both of you?'))return;leave();render();},
++    leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;leave();render();},
+     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
+ });
+ app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
 diff --git a/docs/js/views/done.js b/docs/js/views/done.js
-index ee14e15..9dbc2be 100644
+index 9dbc2be..9c3663c 100644
 --- a/docs/js/views/done.js
 +++ b/docs/js/views/done.js
-@@ -1,12 +1,16 @@
- import {S,ui} from '../state.js';
- import {esc} from './shared.js';
- 
--// The finished round, with the total big enough to copy into another app
-+// One card per player: the shots for each hole, then the total, big enough to copy into another app
-+function card(name,scores){
-+  const holes=Object.entries(scores).sort((a,b)=>a[0]-b[0]);
-+  return `<section class="card glass result"><h3>${esc(name)}</h3>
-+    <div class="holes">${holes.map(([h,v])=>`<div><b>${v}</b><small>Hole ${+h+1}</small></div>`).join('')}</div>
-+    <p class="grand"><span>Total, ${holes.length} hole${holes.length===1?'':'s'}</span><strong>${holes.reduce((a,[,v])=>a+v,0)}</strong></p></section>`;
-+}
+@@ -11,6 +11,6 @@ function card(name,scores){
  export function doneView(){
--  const r=S.rounds[ui.held], holes=Object.entries(r.scores).sort((a,b)=>a[0]-b[0]);
-+  const r=S.rounds[ui.held];
+   const r=S.rounds[ui.held];
    return `<h2>${esc(r.course)}</h2><p class="label">Round saved, ${new Date(r.date).toLocaleDateString('en-GB')}</p>
--  <section class="card glass final"><p class="label">Total score</p><strong>${holes.reduce((a,[,v])=>a+v,0)}</strong><p class="label">${holes.length} holes</p></section>
--  ${r.partner?`<p class="label">${esc(r.partner.name)}: ${Object.values(r.partner.scores).reduce((a,v)=>a+v,0)} from ${Object.keys(r.partner.scores).length} holes</p>`:''}
--  <section class="card glass"><div class="holes">${holes.map(([h,v])=>`<span><small>${+h+1}</small><b>${v}</b></span>`).join('')}</div></section>
-+  ${card(S.name,r.scores)}${r.partner?card(r.partner.name,r.partner.scores):''}
+-  ${card(S.name,r.scores)}${r.partner?card(r.partner.name,r.partner.scores):''}
++  ${card(S.name,r.scores)}${(r.others||(r.partner?[r.partner]:[])).map(p=>card(p.name,p.scores)).join('')}
    <button class="go primary" data-v="home">Done</button>`;
  }
+diff --git a/docs/js/views/game.js b/docs/js/views/game.js
+index d21214a..e3f8665 100644
+--- a/docs/js/views/game.js
++++ b/docs/js/views/game.js
+@@ -1,37 +1,40 @@
+ import {S,ui} from '../state.js';
+ import {esc} from './shared.js';
+-import {ready} from '../live.js';
++import {ready,players,others,MAX} from '../live.js';
+ 
+ const sum=o=>Object.values(o).reduce((a,v)=>a+v,0);
+-function sheet(play,pars,mine,other){
+-  const names=other?[S.name.split(' ')[0],other.name]:['Score'], cards=other?[mine,other.scores]:[mine];
+-  return `<section class="sheet glass"><table class="versus"><tr><th>Hole</th><th>Par</th>${names.map(n=>`<th>${esc(n)}</th>`).join('')}</tr>
+-    ${play.map(i=>`<tr><td>${i+1}</td><td>${pars[i]}</td>${cards.map(c=>`<td>${c[i]??''}</td>`).join('')}</tr>`).join('')}
+-    <tr class="sum"><td>Total</td><td></td>${cards.map(c=>`<td>${sum(c)}</td>`).join('')}</tr></table></section>`;
++function sheet(play,pars,cards){
++  return `<section class="sheet glass"><table class="versus"><tr><th>Hole</th><th>Par</th>${cards.map(p=>`<th>${esc(p.name.split(' ')[0])}</th>`).join('')}</tr>
++    ${play.map(i=>`<tr><td>${i+1}</td><td>${pars[i]}</td>${cards.map(p=>`<td>${p.scores[i]??''}</td>`).join('')}</tr>`).join('')}
++    <tr class="sum"><td>Total</td><td></td>${cards.map(p=>`<td>${sum(p.scores)}</td>`).join('')}</tr></table></section>`;
+ }
+-// Compare only holes that both players have filled in
+-function lead(mine,other){
+-  const both=Object.keys(mine).filter(h=>other.scores[h]!=null);
+-  if(!both.length)return 'Waiting for the first scores';
+-  const d=both.reduce((a,h)=>a+mine[h]-other.scores[h],0), after=`after ${both.length} hole${both.length>1?'s':''}`;
+-  return d?`${d<0?'You lead':`${esc(other.name)} leads`} by ${Math.abs(d)} ${after}`:`All square ${after}`;
++// Compare only holes that everyone has filled in. The first card is mine
++function lead(cards){
++  const all=Object.keys(cards[0].scores).filter(h=>cards.every(p=>p.scores[h]!=null));
++  if(cards.length<2||!all.length)return 'Waiting for the other scores';
++  const t=cards.map((p,n)=>({n,name:p.name,v:all.reduce((a,h)=>a+p.scores[h],0)})).sort((a,b)=>a.v-b.v), after=`after ${all.length} hole${all.length>1?'s':''}`;
++  const d=t[1].v-t[0].v;
++  return d?`${t[0].n?`${esc(t[0].name)} leads`:'You lead'} by ${d} ${after}`:`Level at the top ${after}`;
+ }
++const roster=()=>`<section class="card glass"><ol class="roster">${players().map((p,n)=>`<li>${esc(p.name)}${n?'':'<small>Lobby leader</small>'}</li>`).join('')}</ol></section>`;
+ const button=(a,label,primary)=>`<button class="go${primary?' primary':''}" data-a="${a}">${label}</button>`;
+ const card=text=>`<section class="card glass"><p>${text}</p></section>`;
+ 
+ export function gameView(){
+   const l=S.live, solo=S.play.length&&S.courses[S.c];
+-  const own=()=>sheet(S.play,S.courses[S.c].holes.map(h=>h.par),S.scores);
++  const own=()=>sheet(S.play,S.courses[S.c].holes.map(h=>h.par),[{name:'Score',scores:S.scores}]);
+   if(ui.scanning)return `<h2>Scan the QR code</h2><video id="cam" class="cam" playsinline muted></video>${button('stopScan','Cancel')}`;
+   if(!ready())return `<h2>Game</h2>${solo?own():''}${card('Live games are not set up yet. Add your Firebase database address in js/config.js.')}`;
+-  if(!l)return `<h2>Game</h2>${solo?own():card('Play with a partner: one of you shows a QR code and the other scans it.')}${button('scan','Scan their QR',true)}${button('showCode','Show my QR')}`;
++  if(!l)return `<h2>Game</h2>${solo?own():card('The lobby leader scans each player&#39;s QR code. Up to 4 players.')}${button('scan','Scan a player',true)}${button('showCode','Show my QR')}`;
+   if(l.state==='qr'){
+     const q=window.qrcode(0,'M');q.addData('golfguide:'+l.code);q.make();
+-    return `<h2>Ready to be scanned</h2><div class="qr">${q.createSvgTag({cellSize:6,margin:16,scalable:true})}</div><p class="label">On the other phone, open Game and tap Scan their QR.</p>${button('leaveGame','Cancel')}`;
++    return `<h2>Ready to be scanned</h2><div class="qr">${q.createSvgTag({cellSize:6,margin:16,scalable:true})}</div><p class="label">On the other phone, open Game and tap Scan a player.</p>${button('leaveGame','Cancel')}`;
+   }
+-  if(l.state==='waiting')return `<h2>Waiting for match to start</h2>${card(`You are with ${esc(l.other?.name||'your partner')}. The round opens here when they tap Start.`)}${button('leaveGame','Leave game')}`;
+-  if(l.state==='joined')return `<h2>${esc(l.other.name)} has joined</h2>${card('Choose the course and holes, then start the round.')}${button('match','Choose course',true)}${button('leaveGame','Leave game')}`;
+-  const mine=l.finished?l.mine:S.scores, other=l.other||{name:'Partner',scores:{}}, pars=l.match.pars;
+-  return `<h2>${esc(l.match.course)}</h2><p class="lead">${lead(mine,other)}</p>${sheet(l.match.play,pars,mine,other)}
+-    ${other.done?`<p class="label">${esc(other.name)} has finished.</p>`:''}${l.finished?button('leaveGame','Close game'):button('resume','Back to my hole',true)}`;
++  if(l.state==='waiting')return `<h2>Waiting for match to start</h2>${roster()}${button('leaveGame','Leave game')}`;
++  const n=players().length;
++  if(l.state==='joined')return `<h2>Lobby, ${n} of ${MAX}</h2>${roster()}<div class="pair">${n<MAX?button('scan','Scan another player'):''}${button('match','Start game',true)}</div>${button('leaveGame','Close lobby')}`;
++  const mine={name:S.name,scores:l.finished?l.mine:S.scores}, cards=[mine,...others().map(p=>({name:p.name,scores:p.scores||{}}))];
++  const done=others().filter(p=>p.done).map(p=>esc(p.name));
++  return `<h2>${esc(l.match.course)}</h2><p class="lead">${lead(cards)}</p>${sheet(l.match.play,l.match.pars,cards)}
++    ${done.length?`<p class="label">Finished: ${done.join(', ')}</p>`:''}${l.finished?button('leaveGame','Close game'):button('resume','Back to my hole',true)}`;
+ }
 diff --git a/docs/sw.js b/docs/sw.js
-index e5b6f91..56179fe 100644
+index 56179fe..f5e45c9 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v46',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/marcellus.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
-+const C='golf-v47',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/marcellus.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
+-const C='golf-v47',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/marcellus.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
++const C='golf-v48',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/marcellus.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
