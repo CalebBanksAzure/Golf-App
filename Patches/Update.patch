@@ -1,225 +1,199 @@
-diff --git a/docs/css/styles.css b/docs/css/styles.css
-index c796edd..7f08861 100644
---- a/docs/css/styles.css
-+++ b/docs/css/styles.css
-@@ -259,3 +259,5 @@ html,body{height:100%;overflow:hidden}
- .holes span{display:flex;flex-direction:column;align-items:center}
- .holes small{color:var(--soft);font-size:11px}
- a.button{display:flex;align-items:center;justify-content:center;min-height:54px;border:1px solid var(--green);border-radius:14px;color:var(--ink);text-decoration:none;font-weight:700}
-+
-+.back.arrived{margin-left:auto;border-color:var(--green);color:var(--green)}
-diff --git a/docs/js/actions.js b/docs/js/actions.js
-index 7db30ca..827f143 100644
---- a/docs/js/actions.js
-+++ b/docs/js/actions.js
-@@ -10,7 +10,7 @@ export function paste(k){
+diff --git a/docs/js/art.js b/docs/js/art.js
+index b75ff62..8b94c09 100644
+--- a/docs/js/art.js
++++ b/docs/js/art.js
+@@ -85,9 +85,9 @@ export function drawHole(g,d,screen,m,W,H,turn){
+   for(const o of d.stream){run(o);edge('rgba(150,136,100,.55)',4.5);run(o);edge('#2c474a',2.6);}
+   for(const o of d.fairway){shape(o);edge('rgba(112,136,66,.55)',5);edge('rgba(112,136,66,.8)',2.2);fill(paint(turf(126,158,74,18,14)));stripes(o,7,.1);}
+   for(const o of d.teebox){shape(o);edge('rgba(55,75,35,.5)',1.6);fill(paint(turf(122,148,76,14,16)));stripes(o,2.5,.08);}
+-  if(d.green){
+-    shape(d.green);edge('rgba(116,142,70,.65)',7);edge('#7c9a4e',3.4);fill(paint(turf(150,184,94,10,10)));
+-    stripes(d.green,2.5,.05,true);
++  for(const o of [d.also,d.green])if(o){
++    shape(o);edge('rgba(116,142,70,.65)',7);edge('#7c9a4e',3.4);fill(paint(turf(150,184,94,10,10)));
++    stripes(o,2.5,.05,true);
+   }
+   for(const o of d.bunker){
+     shape(o);edge('rgba(70,88,40,.75)',1.8);edge('#a8966c',.7);fill(paint(turf(211,194,150,22,30)));
+@@ -110,3 +110,12 @@ export function drawHole(g,d,screen,m,W,H,turn){
+   }
+   for(const [x,y,s,kind] of trees.sort((a,b)=>a[1]-b[1]))g.drawImage(sprite(kind),x-s/2,y-s/2,s,s);
  }
- 
- 
--export function go(i){S.hole=i;save();render();}
-+export function go(i){S.hole=i;S.toTee=false;save();render();}
- // Previous or next hole. Setup covers the whole course, Play only the match holes
- export function step(d){
-   const list=ui.view==='setup'?holeRange(1,course().count||course().holes.length,course().count||course().holes.length):S.play;
-@@ -28,16 +28,20 @@ export function startMatch(){
-   while(course().holes.length<count)course().holes.push({par:4});
-   course().count=count;
-   applyPars(course());
--  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};ui.view='play';save();render();
-+  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';save();render();
- }
- export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
--export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();}else step(1);}
-+export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();return;}
-+  step(1);
-+  if(hole().tee){S.toTee=true;save();render();}
++// A tee box as on the course: a neat mown square with a red marker at each side
++export function teeMarkers(g,[x,y],[tx,ty],m,dpr){
++  const half=Math.max(5*m,15*dpr), r=Math.max(1.1*m,5.5*dpr);
++  g.save();g.translate(x,y);g.rotate(Math.atan2(ty-y,tx-x)+Math.PI/2);
++  g.fillStyle='#a9cf6a';g.strokeStyle='#fff';g.lineWidth=2*dpr;
++  g.fillRect(-half,-half*.7,half*2,half*1.4);g.strokeRect(-half,-half*.7,half*2,half*1.4);
++  for(const side of [-1,1]){g.beginPath();g.arc(side*half*.72,0,r,0,7);g.fillStyle='#ff2d20';g.fill();g.stroke();}
++  g.restore();
 +}
-+export function arrived(){S.toTee=false;save();render();}
- export function finish(){
-   if(!confirm('Save this round and start a new one?'))return;
-   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
-   const played=Object.keys(S.scores).length;
-   ui.held=S.rounds.length-1; ui.view=played?'hna':'home';
--  S.scores={};S.play=[];S.hole=0;save();render();
-+  S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();
+diff --git a/docs/js/coursedata.js b/docs/js/coursedata.js
+index fd26961..3df64e9 100644
+--- a/docs/js/coursedata.js
++++ b/docs/js/coursedata.js
+@@ -1,20 +1,26 @@
+ // Hole maps made by tools/get-courses.mjs, so nothing has to be marked by hand
+-import {fits} from './geo.js';
++import {fits,metres} from './geo.js';
+ import {LENGTHS} from './clubs.js';
+ let mapped={};
+ // Leaves out downloaded holes that are far too short or long to be the real ones
+ export const checked=all=>Object.fromEntries(Object.entries(all).map(([name,holes])=>
+   [name,holes.map((h,i)=>h&&fits(h.line,LENGTHS[name]?.[i])?h:null)]));
+-export async function loadCourses(){try{mapped=checked(await (await fetch('courses.json')).json());}catch{}}
++// The mapped tee box beside the start of the hole is a truer tee than the start of the line
++export function snapTee(h){
++  const centre=o=>({lat:o.reduce((a,p)=>a+p[0],0)/o.length,lon:o.reduce((a,p)=>a+p[1],0)/o.length});
++  const near=(h.teebox||[]).map(centre).map(p=>[metres(h.tee,p),p]).sort((a,b)=>a[0]-b[0])[0];
++  if(near&&near[0]<=20)h.tee=near[1];
++}
++export async function loadCourses(){try{mapped=checked(await (await fetch('courses.json')).json());Object.values(mapped).flat().forEach(h=>h&&snapTee(h));}catch{}}
+ export const shapes=(name,i)=>mapped[name]?.[i];
+ export function applyMap(c){
+   mapped[c?.name]?.forEach((h,i)=>{
+     const t=c.holes[i]??={par:h?.par||4};
+     if(!h){
+       // Only a downloaded map saves a green outline, so this is a wrong hole saved earlier. Hand-marked points stay
+-      if(t.green){delete t.tee;delete t.middle;delete t.green;}
++      if(t.green){if(!t.ownTee)delete t.tee;delete t.middle;delete t.green;}
+       return;
+     }
+-    t.tee=h.tee;t.middle=h.middle;t.green=h.green;delete t.front;delete t.back;
++    if(!t.ownTee)t.tee=h.tee;t.middle=h.middle;t.green=h.green;delete t.front;delete t.back;
+   });
  }
- export function report(){
-   const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;
 diff --git a/docs/js/gps.js b/docs/js/gps.js
-index 48e712f..8bb4c03 100644
+index 8bb4c03..8b48ddd 100644
 --- a/docs/js/gps.js
 +++ b/docs/js/gps.js
-@@ -1,5 +1,5 @@
- import {metres,smooth,average} from './geo.js';
--import {$,S,ui,hole,course,save,setPoint} from './state.js';
-+import {$,S,ui,hole,course,save,setPoint,walking} from './state.js';
- import {drawMap} from './map.js';
- import {shapes} from './coursedata.js';
+@@ -32,6 +32,13 @@ export const dist=k=>{
+   return h[k]?Math.round(metres(f,h[k])):'–';
+ };
  
-@@ -38,8 +38,10 @@ export function live(){
-   const age=fix?Math.round((Date.now()-fix.t)/1000):0;
++// Walking to a tee shows the hole just played and the one coming up
++function both(a,b){
++  if(!a||!b)return b||a;
++  const d={...b,also:a.green};
++  for(const k of ['fairway','bunker','teebox','water','stream','wood','trees','canopy'])d[k]=[...(a[k]||[]),...(b[k]||[])];
++  return d;
++}
+ export function live(){
+   const g=$('#gps'); if(!g)return;
+   const {fix,marking,err}=gps;
+@@ -39,7 +46,7 @@ export function live(){
    g.textContent=marking?`Stand still. ${marking.samples.length} good readings`:err||(!fix?'Searching for GPS':age>=20?`GPS is ${age}s old`:`GPS within ${Math.round(fix.acc)} m`);
    g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
--  if($('#map'))drawMap($('#map'),hole(),fix&&age<20?fix:null,shapes(course().name,S.hole));
--  if($('#mid')){$('#mid').textContent=dist('middle');$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
-+  const w=walking(), here=fix&&age<20?fix:null;
-+  if($('#map'))drawMap($('#map'),w||hole(),here,shapes(course().name,w?w.prev:S.hole));
-+  if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
-+  if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
+   const w=walking(), here=fix&&age<20?fix:null;
+-  if($('#map'))drawMap($('#map'),w||hole(),here,shapes(course().name,w?w.prev:S.hole));
++  if($('#map'))drawMap($('#map'),w||hole(),here,w?both(shapes(course().name,w.prev),shapes(course().name,S.hole)):shapes(course().name,S.hole));
+   if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
+   if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
  }
- 
- export function mark(k,done){
-@@ -56,8 +58,14 @@ export function mark(k,done){
- export function watchTees(go){
-   setInterval(()=>{
-     const f=gps.fix;
--    if(ui.view!=='play'||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
-+    if(ui.view!=='play'||S.toTee||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
-     const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
-     if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
-   },5000);
- }
-+
-+// Within 20 m of the next tee, go back to measuring to the green
-+export function atTee(){
-+  const w=ui.view==='play'&&walking(), f=gps.fix;
-+  return !!w&&!!f&&f.acc<=25&&Date.now()-f.t<20000&&metres(f,w.middle)<=20;
-+}
-diff --git a/docs/js/main.js b/docs/js/main.js
-index ffed786..d50616e 100644
---- a/docs/js/main.js
-+++ b/docs/js/main.js
-@@ -1,9 +1,9 @@
- import {$,S,ui,hole,save} from './state.js';
- import {results,favRows} from './views/match.js';
--import {gps,startGps,live,mark,watchTees} from './gps.js';
-+import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
- import {render} from './render.js';
- import {loadCourses} from './coursedata.js';
--import {go,step,startMatch,score,next,finish,report,backup,restore,paste,saveName,addCourse,copyCard} from './actions.js';
-+import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,copyCard} from './actions.js';
- 
- // Lets iPhones show the pressed state the moment a finger lands
- document.addEventListener('touchstart',()=>{},{passive:true});
-@@ -20,7 +20,7 @@ let lock=null;
- async function awake(){try{lock=await navigator.wakeLock?.request('screen');}catch{}}
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){gps.fix=null;startGps();awake();live();}});
- document.addEventListener('click',()=>{if(!lock||lock.released)awake();});
--setInterval(live,1000);
-+setInterval(()=>{if(atTee()){navigator.vibrate?.(30);arrived();}else live();},1000);
- 
- app.addEventListener('click',e=>{
-   const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e]'); if(!t||gps.marking)return;
-@@ -33,7 +33,7 @@ app.addEventListener('click',e=>{
-   else if(d.f)favourite(t);
-   else if(d.o){ui.pick=d.o;render();}
-   else if(d.h){ui.view='play';go(+d.h);}
--  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,finish,report,backup,restore,
-+  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,arrived,finish,report,backup,restore,
-     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
-     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
-     saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},
 diff --git a/docs/js/map.js b/docs/js/map.js
-index 320a90b..6d2e4f5 100644
+index 6d2e4f5..9da05b7 100644
 --- a/docs/js/map.js
 +++ b/docs/js/map.js
-@@ -68,9 +68,9 @@ export function drawMap(cv,h,fix,d){
-   const name=`${h.middle?.lat},${h.middle?.lon}`;
-   if(view.hole!==name){view.hole=name;view.zoom=1;view.x=view.y=0;view.layup=null;}
+@@ -1,6 +1,6 @@
+ // Aerial or drawn view of the current hole, turned so the green is always at the top
+ import {metres,world,fromWorld} from './geo.js';
+-import {drawHole,flag} from './art.js';
++import {drawHole,flag,teeMarkers} from './art.js';
+ import {source,photoFailed,hasMapTiler,LOGO} from './imagery.js';
+ const tiles=new Map();
+ // Opens on MapTiler's photo when there is a key, otherwise on the drawn map. ◐ switches until reopened
+@@ -70,15 +70,27 @@ export function drawMap(cv,h,fix,d){
    // Only follow the player while they are on this hole
--  const on=fix&&metres(fix,h.middle)<metres(h.tee,h.middle)+120;
-+  const on=fix&&(h.walk||metres(fix,h.middle)<metres(h.tee,h.middle)+120);
+   const on=fix&&(h.walk||metres(fix,h.middle)<metres(h.tee,h.middle)+120);
    const from=on?fix:h.tee;
--  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line].join();
-+  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line,!!h.walk].join();
+-  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line,!!h.walk].join();
++  const key=[W,H,from.lat.toFixed(5),from.lon.toFixed(5),h.middle.lat,!!on,view.zoom,view.x,view.y,view.layup?.lat,view.layup?.lon,style,!!d?.line,!!h.walk,h.flag?.lat].join();
    if(cv.dataset.key===key)return;
    cv.dataset.key=key;cv.width=W;cv.height=H;
    const g=cv.getContext('2d'), m=world(h.middle), f=world(from);
-@@ -112,7 +112,10 @@ export function drawMap(cv,h,fix,d){
++  // Walking to a tee keeps the same way up as the hole itself: its green at the top, its tee near the bottom
++  const up=h.walk&&h.flag;
++  const m2=up?world(h.flag):m, f2=up?world(h.middle):f;
+   // Never zoom in closer than about 70 m, or the picture turns to mush
+   const min=70/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256);
+-  const scale=H*.5/Math.max(Math.hypot(m.x-f.x,m.y-f.y),min)*view.zoom;
+-  const turn=-Math.PI/2-Math.atan2(m.y-f.y,m.x-f.x), c=Math.cos(turn), s=Math.sin(turn);
+-  const ax=W/2+view.x, ay=H*.38+view.y;
++  const length=Math.max(Math.hypot(m2.x-f2.x,m2.y-f2.y),min);
++  let scale=H*(up?.45:.5)/length*view.zoom;
++  const turn=-Math.PI/2-Math.atan2(m2.y-f2.y,m2.x-f2.x), c=Math.cos(turn), s=Math.sin(turn);
++  let ax=W/2+view.x, ay=H*.38+view.y;
++  if(up){
++    // Hold the tee still, and zoom out until the player is on the screen too
++    const dx=f.x-f2.x, dy=f.y-f2.y, px=dx*c-dy*s, py=dx*s+dy*c, ty=H*.65;
++    for(let n=0;n<20&&(Math.abs(px*scale)>W*.4||ty+py*scale>H*.92||ty+py*scale<H*.08);n++)scale*=.85;
++    // m is where the screen is anchored: move from the tee to it
++    const tx=(f2.x-m.x)*scale, tz=(f2.y-m.y)*scale;
++    ax-=tx*c-tz*s; ay=ty+view.y-(tx*s+tz*c);
++  }
+   const screen=p=>{const q=world(p),x=(q.x-m.x)*scale,y=(q.y-m.y)*scale;return [ax+x*c-y*s,ay+x*s+y*c];};
+   const place=(x,y)=>{const dx=x-ax,dy=y-ay;return fromWorld({x:m.x+(dx*c+dy*s)/scale,y:m.y+(dy*c-dx*s)/scale});};
+   onScreen={screen,place};
+@@ -107,16 +119,29 @@ export function drawMap(cv,h,fix,d){
+     }
+   }
+   g.setTransform(1,0,0,1,0,0);g.filter='none';g.lineWidth=2*dpr;g.strokeStyle='#fff';
++  // Drawn map only: the tee being walked to, or the tee of this hole, facing down the fairway
++  const tee=drawn&&(h.walk?h.middle:h.tee);
++  if(tee){
++    const down=d.line[1];
++    teeMarkers(g,screen(tee),screen({lat:down[0],lon:down[1]}),scale/(40075016*Math.cos(h.middle.lat*Math.PI/180)/256),dpr);
++    g.lineWidth=2*dpr;g.strokeStyle='#fff';
++  }
+   const path=pts=>{g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...screen(p)));g.stroke();};
+   if(h.green&&!drawn)path(h.green.map(([lat,lon])=>({lat,lon})));
    const layup=view.layup;
    path(layup?[from,layup,h.middle]:[from,h.middle]);
    const dot=(p,r,colour)=>{g.beginPath();g.arc(...screen(p),r*dpr,0,7);g.fillStyle=colour;g.fill();g.stroke();};
--  flag(g,...screen(h.middle),dpr);
-+  if(h.walk){
-+    // The next tee gets a yellow T instead of the flag
-+    dot(h.middle,11,'#ffd100');g.fillStyle='#000';g.font=`800 ${13*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('T',...screen(h.middle));
-+  }else flag(g,...screen(h.middle),dpr);
-   dot(from,7,on?'#2f8cff':'#fff');
+-  if(h.walk){
++  if(up)flag(g,...screen(h.flag),dpr);
++  if(h.walk&&drawn){
++    // The label sits above the box, so both markers stay visible
++    const [x,y]=screen(h.middle);
++    g.beginPath();g.arc(x,y-30*dpr,11*dpr,0,7);g.fillStyle='#ffd100';g.fill();g.stroke();
++    g.fillStyle='#000';g.font=`800 ${13*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('T',x,y-30*dpr);
++  }else if(h.walk){
+     // The next tee gets a yellow T instead of the flag
+     dot(h.middle,11,'#ffd100');g.fillStyle='#000';g.font=`800 ${13*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('T',...screen(h.middle));
+   }else flag(g,...screen(h.middle),dpr);
+-  dot(from,7,on?'#2f8cff':'#fff');
++  if(on||!drawn)dot(from,7,on?'#2f8cff':'#fff');
    if(!layup)return;
    dot(layup,8,'#ffd100');
-diff --git a/docs/js/render.js b/docs/js/render.js
-index 2eed221..9e7f622 100644
---- a/docs/js/render.js
-+++ b/docs/js/render.js
-@@ -1,4 +1,4 @@
--import {$,S,ui,course} from './state.js';
-+import {$,S,ui,course,walking} from './state.js';
- import {live} from './gps.js';
- import {applyMap} from './coursedata.js';
- import {nav} from './views/shared.js';
-@@ -26,5 +26,6 @@ export function render(){
-   if(ui.view==='match'){paint(back,matchView(),'');return;}
-   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
-   applyMap(course());
--  paint(ui.view==='home'?'':back,views[ui.view](),nav()); live();
-+  const top=ui.view==='play'&&walking()?back.replace('</header>','<button class="back arrived" data-a="arrived">Switch to hole</button></header>'):back;
-+  paint(ui.view==='home'?'':top,views[ui.view](),nav()); live();
- }
+   g.font=`700 ${14*dpr}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
 diff --git a/docs/js/state.js b/docs/js/state.js
-index b75aa00..f44d950 100644
+index f44d950..5026488 100644
 --- a/docs/js/state.js
 +++ b/docs/js/state.js
-@@ -2,7 +2,7 @@
- import {PARS,TWICE} from './clubs.js';
- const KEY='golf1';
- export const POINTS=['tee','front','middle','back'];
--export const S={courses:[],c:0,hole:0,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
-+export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
- try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{});}catch{}
- export const ui={view:'home'};
- const GREEN=['front','middle','back'];
-@@ -35,4 +35,10 @@ export const roundStats=()=>S.rounds.flatMap((r,i)=>{
- });
- // Hole numbers (from 0) for a match; "from 10 to 9" wraps round the whole course
- export const holeRange=(from,to,count)=>Array.from({length:(to-from+count)%count+1},(_,i)=>(from-1+i)%count);
-+// While walking to the next tee, the map and distance point at it instead of the green
-+export function walking(){
-+  const c=S.courses[S.c], tee=S.toTee&&c?.holes[S.hole]?.tee; if(!tee)return null;
-+  const prev=S.play[S.play.indexOf(S.hole)-1];
-+  return {walk:true,prev,tee:c.holes[prev]?.middle||tee,middle:tee};
-+}
- export const $=s=>document.querySelector(s);
-diff --git a/docs/js/views/play.js b/docs/js/views/play.js
-index 372deb6..a969d5c 100644
---- a/docs/js/views/play.js
-+++ b/docs/js/views/play.js
-@@ -1,14 +1,14 @@
- import {PARS} from '../clubs.js';
--import {S,hole,course} from '../state.js';
-+import {S,hole,course,walking} from '../state.js';
- export function playView(){
--  const h=hole(), n=S.scores[S.hole]??h.par;
-+  const h=hole(), w=walking(), n=S.scores[S.hole]??h.par;
-   const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
-   return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
--      <div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>
-+      ${w?'<div class="yards"><div class="main">Next tee<b id="mid">–</b>metres</div></div>':'<div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>'}
-       <div id="gps" class="gps" role="status"></div>
--      <button class="link" data-a="report">Distance looks wrong</button></section>
-+      ${w?'':'<button class="link" data-a="report">Distance looks wrong</button>'}</section>
-     <section class="dock glass">
-       <div class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><div><h2>Hole ${S.hole+1}</h2><p class="unit">Par ${h.par}${unsure?' (not confirmed)':''}</p></div><button data-a="nxt" aria-label="Next hole">›</button></div>
-       <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div><div class="score">${n}</div><p class="unit">strokes</p></div><button data-a="plus" aria-label="One more">+</button>
--        <button class="primary" data-a="save">Save &amp; next</button></div></section>`;
-+        <button class="primary" data-a="save" ${w?'disabled':''}>Save &amp; next</button></div></section>`;
+@@ -20,6 +20,8 @@ S.courses.forEach(applyPars);
+ // Save a marked point. A green that is played twice is saved for both holes
+ export function setPoint(c,i,k,p){
+   c.holes[i][k]=p;
++  // A tee marked by hand is kept over the downloaded one
++  if(k==='tee')c.holes[i].ownTee=true;
+   if(TWICE.includes(c.name)&&GREEN.includes(k)&&c.holes[(i+9)%18])c.holes[(i+9)%18][k]=p;
  }
+ export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{alert('Could not save on this phone');}};
+@@ -39,6 +41,6 @@ export const holeRange=(from,to,count)=>Array.from({length:(to-from+count)%count
+ export function walking(){
+   const c=S.courses[S.c], tee=S.toTee&&c?.holes[S.hole]?.tee; if(!tee)return null;
+   const prev=S.play[S.play.indexOf(S.hole)-1];
+-  return {walk:true,prev,tee:c.holes[prev]?.middle||tee,middle:tee};
++  return {walk:true,prev,tee:c.holes[prev]?.middle||tee,middle:tee,flag:c.holes[S.hole].middle};
+ }
+ export const $=s=>document.querySelector(s);
 diff --git a/docs/sw.js b/docs/sw.js
-index 020373e..1d1ac4f 100644
+index 1d1ac4f..865cfec 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v32',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js'];
-+const C='golf-v33',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js'];
+-const C='golf-v33',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js'];
++const C='golf-v35',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','icon.png','icon-192.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','logo.png','golfer.png','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
