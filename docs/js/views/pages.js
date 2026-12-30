@@ -1,9 +1,20 @@
 import {S,ui,roundStats} from '../state.js';
 import {esc} from './shared.js';
 
+function chart(v){
+  if(v.length<2)return '';
+  const lo=Math.min(...v),span=Math.max(...v)-lo||1;
+  const pts=v.map((n,i)=>[6+i*308/(v.length-1),62-(n-lo)/span*52]);
+  const line=pts.map(p=>p.join(',')).join(' ');
+  return `<svg class="chart" viewBox="0 0 320 72" role="img" aria-label="Score for each recent round"><polygon points="6,72 ${line} 314,72" fill="#7ee84a" opacity=".18"/><polyline points="${line}" fill="none" stroke="#7ee84a" stroke-width="2"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#7ee84a" stroke-width="2"/>`).join('')}</svg>`;
+}
+const PENCIL='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5v15h15v-8M17 3l4 4-9 9H8v-4z"/></svg>';
+
 export const statsView=()=>{
-  const r=roundStats().reverse();
-  return `<h2>Stats</h2>${r.length?'<p class="label">Press and hold a round to edit or delete it.</p>':''}<section class="card glass stack">${r.length?r.map(x=>`<div class="round" data-r="${x.i}"><div class="tee"><div><strong>${esc(x.course)}</strong><small>${new Date(x.date).toLocaleDateString('en-GB')}, ${x.holes} holes</small></div><strong class="green">${x.total}</strong></div>${ui.held===x.i?`<div class="actions"><button data-a="editRound">Edit</button><button class="danger" data-a="deleteRound">Delete</button><button data-a="closeRound">Cancel</button></div>`:''}</div>`).join(''):'<p class="label">No finished rounds yet.</p>'}</section>`;
+  const r=roundStats(), last=r.slice(-10).map(x=>x.score);
+  return `<h2>Stats</h2>${last.length>1?`<section class="card glass">${chart(last)}<p class="label">Last ${last.length} rounds, per 18 holes</p></section>`:''}
+  <section class="card glass stack">${r.length?r.reverse().map(x=>`<div class="round"><div><strong>${esc(x.course)}</strong><small>${new Date(x.date).toLocaleDateString('en-GB')}, ${x.holes} holes</small></div><strong class="green">${x.total}</strong>
+    <button class="mini" data-a="editRound" data-i="${x.i}" aria-label="Edit round">${PENCIL}</button><button class="mini danger" data-a="deleteRound" data-i="${x.i}" aria-label="Delete round">✕</button></div>`).join(''):'<p class="label">No finished rounds yet.</p>'}</section>`;
 };
 export const editView=()=>{
   const r=S.rounds[ui.held];
@@ -14,6 +25,8 @@ export const editView=()=>{
 export const coursesView=()=>`<h2>Courses</h2>${S.courses.map((c,i)=>`<button class="go" data-c="${i}">${esc(c.name)} (${c.count||c.holes.length} holes) ›</button>`).join('')}
   <button class="go primary" data-c="-1">Add a course</button>`;
 export const profileView=()=>`<h2>Profile</h2><section class="form glass stack"><label class="field"><span>Your name</span><input id="who" value="${esc(S.name)}" maxlength="20"></label>
+  <label class="field"><span>My golf club</span><input id="club" value="${esc(S.club)}" maxlength="50"></label>
+  <label class="field"><span>HNA number</span><input id="hna" value="${esc(S.hna)}" maxlength="20" inputmode="numeric"></label>
   <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
   <button class="go" data-a="saveName">Save profile</button></section>
   <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;

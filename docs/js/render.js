@@ -9,7 +9,9 @@ import {matchView} from './views/match.js';
 import {homeView} from './views/home.js';
 import {statsView,coursesView,profileView,addView,editView} from './views/pages.js';
 
-const views={play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
+import {clubView,hnaView} from './views/club.js';
+
+const views={club:clubView,hna:hnaView,play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
 const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
 // Only the middle area scrolls. The bottom bar sits outside it, so it never moves
 let shown='';

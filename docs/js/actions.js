@@ -35,7 +35,9 @@ export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){
 export function finish(){
   if(!confirm('Save this round and start a new one?'))return;
   S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
-  S.scores={};S.play=[];S.hole=0;ui.view='home';save();render();
+  const played=Object.keys(S.scores).length;
+  ui.held=S.rounds.length-1; ui.view=played?'hna':'home';
+  S.scores={};S.play=[];S.hole=0;save();render();
 }
 export function report(){
   const note=prompt('What was wrong? e.g. app said 140, marker said 150'); if(!note)return;
@@ -52,7 +54,7 @@ export function restore(){
 export function saveName(){
   const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
   if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
-  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;ui.view='home';save();render();
+  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
 }
 export function addCourse(){
   const name=$('#name').value.trim(), count=+$('#count').value;
@@ -60,4 +62,14 @@ export function addCourse(){
   if(!Number.isInteger(count)||count<1||count>36)return alert('Use a whole number of holes from 1 to 36');
   if(S.courses.some(c=>c.name===name))return alert('That course is already saved');
   S.courses.push({name,count,holes:Array.from({length:count},()=>({par:4}))});applyPars(S.courses.at(-1));ui.view='courses';save();render();
+}
+export function saveRating(){
+  const c=S.courses.find(c=>c.name===S.rounds[ui.held].course), cr=+$('#cr').value.replace(',','.'), slope=+$('#slope').value;
+  if(!c)return alert('That course is no longer saved');
+  if(!(cr>=50&&cr<=85&&slope>=55&&slope<=155))return alert('Course rating is about 50 to 85, slope 55 to 155');
+  c.cr=cr;c.slope=slope;save();render();
+}
+export function copyCard(){
+  const r=S.rounds[ui.held];
+  navigator.clipboard?.writeText(`${r.course}, ${new Date(r.date).toLocaleDateString('en-GB')}\n`+Object.entries(r.scores).map(([h,v])=>`Hole ${+h+1}: ${v}`).join('\n')).catch(()=>{});
 }

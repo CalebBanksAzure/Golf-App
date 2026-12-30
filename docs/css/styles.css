@@ -240,3 +240,23 @@ html,body{height:100%;overflow:hidden}
 .screen[data-view=play] .stepper{gap:8px}
 .screen[data-view=play] .score{min-width:44px;font-size:28px}
 .screen[data-view=play] .stepper .primary{flex:1;width:auto;height:auto;min-height:44px;padding:4px 10px;border-radius:14px;font-size:16px;color:var(--ink)}
+
+/* Home tiles */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card.tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px;cursor:pointer}
+.tile b{font-size:15px;display:flex;align-items:center;gap:6px}
+.tile b .icon{width:20px;height:20px}
+.tile strong{font-size:38px;line-height:1.1;color:var(--green)}
+.tile small{color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.tile em{font-style:normal;font-size:13px}
+/* Rounds, and the card for HNA */
+.round{display:grid;grid-template-columns:1fr auto 40px 40px;align-items:center;gap:8px;cursor:default}
+.round small{display:block;color:var(--soft);font-size:13px}
+.round .mini{width:40px;min-height:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}
+.mini .icon{width:20px;height:20px}
+.mini.danger{color:#ff6b5c}
+.holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-bottom:10px}
+.holes span{display:flex;flex-direction:column;align-items:center}
+.holes small{color:var(--soft);font-size:11px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+a.button{display:flex;align-items:center;justify-content:center;min-height:54px;border:1px solid var(--green);border-radius:14px;color:var(--ink);text-decoration:none;font-weight:700}
