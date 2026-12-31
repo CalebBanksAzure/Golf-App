@@ -1,11 +1,11 @@
 import {S,ui} from '../state.js';
 import {esc} from './shared.js';
-import {ready,players,others,MAX} from '../live.js';
+import {ready,players,others,cards as theirs,card as scoresOf,MAX} from '../live.js';
 
 const sum=o=>Object.values(o).reduce((a,v)=>a+v,0);
-function sheet(play,pars,cards){
+export function sheet(play,pars,cards){
   return `<section class="sheet glass"><table class="versus"><tr><th>Hole</th><th>Par</th>${cards.map(p=>`<th>${esc(p.name.split(' ')[0])}</th>`).join('')}</tr>
-    ${play.map(i=>`<tr><td>${i+1}</td><td>${pars[i]}</td>${cards.map(p=>`<td>${p.scores[i]??''}</td>`).join('')}</tr>`).join('')}
+    ${play.map(i=>`<tr data-h="${i}"><td>${i+1}</td><td>${pars[i]}</td>${cards.map(p=>`<td>${p.scores[i]??''}</td>`).join('')}</tr>`).join('')}
     <tr class="sum"><td>Total</td><td></td>${cards.map(p=>`<td>${sum(p.scores)}</td>`).join('')}</tr></table></section>`;
 }
 // Compare only holes that everyone has filled in. The first card is mine
@@ -33,7 +33,7 @@ export function gameView(){
   if(l.state==='waiting')return `<h2>Waiting for match to start</h2>${roster()}${button('leaveGame','Leave game')}`;
   const n=players().length;
   if(l.state==='joined')return `<h2>Lobby, ${n} of ${MAX}</h2>${roster()}<div class="pair">${n<MAX?button('scan','Scan another player'):''}${button('match','Start game',true)}</div>${button('leaveGame','Close lobby')}`;
-  const mine={name:S.name,scores:l.finished?l.mine:S.scores}, cards=[mine,...others().map(p=>({name:p.name,scores:p.scores||{}}))];
+  const cards=[{name:S.name,scores:scoresOf(l.id)},...theirs()];
   const done=others().filter(p=>p.done).map(p=>esc(p.name));
   return `<h2>${esc(l.match.course)}</h2>${l.finished?`<p class="label">Your round is finished. The others are still playing.</p>${button('leaveGame','Close game',true)}`:''}<p class="lead">${lead(cards)}</p>${sheet(l.match.play,l.match.pars,cards)}
     ${done.length?`<p class="label">Finished: ${done.join(', ')}</p>`:''}${l.finished?'':button('resume','Back to my hole',true)}`;

@@ -2,7 +2,7 @@ import {S,ui,course,hole,save,holeRange,setPoint,applyPars,$} from './state.js';
 import {parseCoords} from './geo.js';
 import {gps,dist} from './gps.js';
 import {render} from './render.js';
-import {shareMatch,finishLive,leave} from './live.js';
+import {shareMatch,finishLive,leave,inGame,grouped,enter,mine,cards,card,players} from './live.js';
 
 export function paste(k){
   const t=prompt('Paste the coordinates from Google Maps, e.g. -29.812345, 31.012345'); if(!t)return;
@@ -11,7 +11,7 @@ export function paste(k){
 }
 
 
-export function go(i){S.hole=i;S.toTee=false;save();render();}
+export function go(i){S.hole=i;ui.who=null;S.toTee=false;save();render();}
 // Previous or next hole. Setup covers the whole course, Play only the match holes
 export function step(d){
   const list=ui.view==='setup'?holeRange(1,course().count||course().holes.length,course().count||course().holes.length):S.play;
@@ -31,20 +31,39 @@ export function startMatch(){
   applyPars(course());
   S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';shareMatch(course());save();render();
 }
-export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
-export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();return;}
+export function score(d){
+  if(grouped())enter(d,hole().par);
+  else S.scores[S.hole]=Math.max(1,(mine()[S.hole]??hole().par)+d);
+  save();render();
+}
+export function next(){
+  // In a group game a hole stays blank until someone enters it, so par is never filled in as my own word
+  if(!grouped())S.scores[S.hole]??=mine()[S.hole]??hole().par;
+  if(S.hole===S.play.at(-1)){ui.view='card';save();render();return;}
   step(1);
   if(hole().tee){S.toTee=true;save();render();}
 }
 export function arrived(){S.toTee=false;save();render();}
 // Drops the unfinished card. Nothing is added to past rounds
 export function endGame(){if(S.live&&!S.live.finished)leave();S.scores={};S.play=[];S.hole=0;S.toTee=false;ui.view='home';save();render();}
+// Lists who is still missing which holes in a group game
+function missing(){
+  if(!grouped())return '';
+  return players().map(p=>{
+    const have=card(p.id), gaps=S.play.filter(h=>have[h]==null).map(h=>h+1);
+    return gaps.length?`${p.id===S.live.id?'You':p.name}: hole ${gaps.join(', ')}\n`:'';
+  }).join('');
+}
 export function finish(){
-  if(!confirm('Save this round and start a new one?'))return;
-  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
-  finishLive(S.rounds.at(-1));
+  const gaps=missing();
+  if(!confirm(gaps?`No score yet for:\n${gaps}\nSave this round anyway?`:'Save this round and start a new one?'))return;
+  const typed=S.scores;
+  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine()});
+  const round=S.rounds.at(-1);
+  if(inGame())round.others=cards();
+  finishLive(round,typed);
   // A card with no scores has nothing to show
-  ui.held=S.rounds.length-1; ui.view=Object.keys(S.scores).length?'done':'home';
+  ui.held=S.rounds.length-1; ui.view=Object.keys(round.scores).length?'done':'home';
   S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();
 }
 export function report(){

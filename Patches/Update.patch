@@ -1,18 +1,11 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 26b2804..eefbe50 100644
+index 2e975d0..eefbe50 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -381,3 +381,18 @@ body *{font-family:var(--display)}
- 
- /* Handicap and performance numbers: the plain font, so they read clearly */
- .panel>strong,.ball strong{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-weight:700;font-synthesis-weight:auto}
-+
-+/* Arrow to the next tee, shown while walking to it */
-+.map .tee-arrow{position:absolute;top:8px;left:8px;z-index:1;display:flex;flex-direction:column;align-items:center;gap:4px;width:112px;padding:10px 6px 8px;border:2px solid var(--green);border-radius:18px;background:rgba(14,15,17,.85);box-shadow:0 4px 14px rgba(0,0,0,.45);color:var(--ink);font-size:13px;font-weight:700;line-height:1.2}
-+.tee-arrow svg{width:72px;height:72px;fill:var(--green);stroke:#000;stroke-width:2;stroke-linejoin:round}
-+.tee-arrow.ahead{border-color:#fff;background:#1e8a2e}
-+.tee-arrow.ahead svg{fill:#fff}
-+.tee-arrow.waiting svg{opacity:.3}
+@@ -388,3 +388,11 @@ body *{font-family:var(--display)}
+ .tee-arrow.ahead{border-color:#fff;background:#1e8a2e}
+ .tee-arrow.ahead svg{fill:#fff}
+ .tee-arrow.waiting svg{opacity:.3}
 +
 +/* Group games: one box per player, the picked one in gold */
 +#group .boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
@@ -89,95 +82,11 @@ index c297be3..471303a 100644
    S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();
  }
  export function report(){
-diff --git a/docs/js/compass.js b/docs/js/compass.js
-new file mode 100644
-index 0000000..b64b8f6
---- /dev/null
-+++ b/docs/js/compass.js
-@@ -0,0 +1,44 @@
-+// The arrow that points to the next tee, turned by the way the top of the phone is aimed
-+import {$} from './state.js';
-+import {bearing,heading,turnTo,declination} from './geo.js';
-+
-+let facing=null, target=null, blocked=false;
-+
-+function onTurn(e){
-+  const h=e.webkitCompassHeading>=0?e.webkitCompassHeading:e.absolute&&e.alpha!=null?heading(e.alpha,e.beta,e.gamma):null;
-+  if(h===null)return;
-+  // screen.orientation keeps the arrow right when the phone is turned sideways
-+  const now=h+(screen.orientation?.angle||0);
-+  // Move part of the way each time, so a shaky hand does not make the arrow jitter
-+  facing=facing===null?now:facing+turnTo(facing,now)*.25;
-+  show();
-+}
-+// Added again after permission is given, so the phone starts sending readings
-+function listen(){
-+  const type='ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation';
-+  removeEventListener(type,onTurn);addEventListener(type,onTurn);
-+}
-+// iPhones only allow the compass when asked from a tap
-+export async function startCompass(){
-+  const ask=window.DeviceOrientationEvent?.requestPermission;
-+  if(ask){try{blocked=await window.DeviceOrientationEvent.requestPermission()!=='granted';}catch{blocked=true;}}
-+  if(!blocked)listen();
-+  show();
-+}
-+// Phones that need no permission send readings straight after the app is reopened
-+if(typeof window!=='undefined')listen();
-+
-+// Where the player and the tee are. The player is null while there is no GPS.
-+// Phone compasses read magnetic north, so the direction to the tee is turned into a magnetic one
-+export function aimArrow(here,tee){target=here?bearing(here,tee)-declination(here):null;show();}
-+function show(){
-+  const el=$('#arrow'); if(!el)return;
-+  const ready=facing!==null&&target!==null;
-+  const turn=ready?turnTo(facing,target):0, ahead=ready&&Math.abs(turn)<=15;
-+  el.classList.toggle('waiting',!ready);
-+  el.classList.toggle('ahead',ahead);
-+  el.querySelector('svg').style.transform=`rotate(${turn}deg)`;
-+  const text=blocked?'Compass blocked':facing===null?'Tap for compass':target===null?'Waiting for GPS':ahead?'Straight ahead':Math.abs(turn)>=150?'Behind you':turn>0?'Turn right':'Turn left';
-+  const label=el.querySelector('span');
-+  if(label.textContent!==text)label.textContent=text;
-+}
-diff --git a/docs/js/geo.js b/docs/js/geo.js
-index 397171c..c28b6d6 100644
---- a/docs/js/geo.js
-+++ b/docs/js/geo.js
-@@ -36,3 +36,27 @@ export function world(p){
-   return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};
- }
- export const fromWorld=({x,y})=>({lat:Math.atan(Math.sinh(Math.PI*(1-2*y/256)))*180/Math.PI,lon:x/256*360-180});
-+
-+// Compass direction from one place to another: 0 is north, 90 is east
-+export function bearing(a,b){
-+  const r=Math.PI/180, d=(b.lon-a.lon)*r;
-+  const y=Math.sin(d)*Math.cos(b.lat*r);
-+  const x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos(d);
-+  return (Math.atan2(y,x)/r+360)%360;
-+}
-+// Where the top of the phone is aimed, from its tilt sensors. Also holds when the phone is held upright
-+export function heading(alpha,beta,gamma){
-+  const r=Math.PI/180, a=alpha*r, b=beta*r, g=gamma*r;
-+  // The top edge plus the back camera, so one of the two always points across the ground
-+  const east=-Math.cos(b)*Math.sin(a)-Math.cos(a)*Math.sin(g)-Math.cos(g)*Math.sin(a)*Math.sin(b);
-+  const north=Math.cos(a)*Math.cos(b)-Math.sin(a)*Math.sin(g)+Math.cos(a)*Math.cos(g)*Math.sin(b);
-+  return (Math.atan2(east,north)/r+360)%360;
-+}
-+// The shortest turn from one direction to another, from -180 (left) to 180 (right)
-+export const turnTo=(from,to)=>(((to-from)%360)+540)%360-180;
-+// Degrees from true north to magnetic north (negative is west). A curve fitted over South Africa
-+// to the World Magnetic Model 2025 for mid 2027. Places outside use the value at the nearest edge
-+export function declination(p){
-+  const x=(Math.min(33,Math.max(16,p.lon))-25)/10, y=(Math.min(-22,Math.max(-35,p.lat))+29)/10;
-+  return -24.046-4.321*x+14.632*y-.237*x*x+2.037*x*y+2.113*y*y+.388*x**3-1.043*x*x*y+.06*x*y*y-2.197*y**3;
-+}
 diff --git a/docs/js/gps.js b/docs/js/gps.js
-index 8b48ddd..87bd0d9 100644
+index 3338361..87bd0d9 100644
 --- a/docs/js/gps.js
 +++ b/docs/js/gps.js
-@@ -1,7 +1,10 @@
- import {metres,smooth,average} from './geo.js';
-+import {aimArrow} from './compass.js';
+@@ -3,6 +3,8 @@ import {aimArrow} from './compass.js';
  import {$,S,ui,hole,course,save,setPoint,walking} from './state.js';
  import {drawMap} from './map.js';
  import {shapes} from './coursedata.js';
@@ -186,7 +95,7 @@ index 8b48ddd..87bd0d9 100644
  
  export const gps={fix:null,marking:null,err:''};
  let watch=null;
-@@ -40,6 +43,7 @@ function both(a,b){
+@@ -41,6 +43,7 @@ function both(a,b){
    return d;
  }
  export function live(){
@@ -194,15 +103,7 @@ index 8b48ddd..87bd0d9 100644
    const g=$('#gps'); if(!g)return;
    const {fix,marking,err}=gps;
    const age=fix?Math.round((Date.now()-fix.t)/1000):0;
-@@ -47,6 +51,7 @@ export function live(){
-   g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
-   const w=walking(), here=fix&&age<20?fix:null;
-   if($('#map'))drawMap($('#map'),w||hole(),here,w?both(shapes(course().name,w.prev),shapes(course().name,S.hole)):shapes(course().name,S.hole));
-+  if(w)aimArrow(here,w.middle);
-   if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
-   if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
- }
-@@ -65,8 +70,8 @@ export function mark(k,done){
+@@ -67,8 +70,8 @@ export function mark(k,done){
  export function watchTees(go){
    setInterval(()=>{
      const f=gps.fix;
@@ -311,14 +212,12 @@ index 3f90fbe..e6cce1d 100644
      if(over)S.live=null;
      if(over||started||JSON.stringify([l.state,l.players])!==before){save();redraw(started);}
 diff --git a/docs/js/main.js b/docs/js/main.js
-index eb893f9..c6cbabc 100644
+index 8a638d6..c6cbabc 100644
 --- a/docs/js/main.js
 +++ b/docs/js/main.js
-@@ -2,8 +2,10 @@ import {$,S,ui,hole,save} from './state.js';
- import {results,favRows} from './views/match.js';
- import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
+@@ -4,7 +4,8 @@ import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
  import {render} from './render.js';
-+import {startCompass} from './compass.js';
+ import {startCompass} from './compass.js';
  import {loadCourses} from './coursedata.js';
 -import {sync,join,showCode,leave} from './live.js';
 +import {sync,join,showCode,leave,keep} from './live.js';
@@ -326,7 +225,7 @@ index eb893f9..c6cbabc 100644
  import {scan,stopCamera} from './scan.js';
  import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
  
-@@ -11,7 +13,7 @@ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste
+@@ -12,7 +13,7 @@ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste
  document.addEventListener('touchstart',()=>{},{passive:true});
  const app=$('#app');
  // Redraw only where the live game shows, so typing and map screens are left alone
@@ -335,7 +234,7 @@ index eb893f9..c6cbabc 100644
  const failed=e=>alert(e?.message?.startsWith('That QR')?e.message:'Could not connect. Check your signal and try again.');
  async function startScan(){
    ui.scanning=true;render();
-@@ -37,26 +39,27 @@ document.addEventListener('click',()=>{if(!lock||lock.released)awake();});
+@@ -38,13 +39,14 @@ document.addEventListener('click',()=>{if(!lock||lock.released)awake();});
  setInterval(()=>{if(atTee()){navigator.vibrate?.(30);arrived();}else live();},1000);
  
  app.addEventListener('click',e=>{
@@ -351,10 +250,8 @@ index eb893f9..c6cbabc 100644
    else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
    else if(d.c){ui.pick=S.courses[d.c]?.name;ui.view=ui.pick?'match':'add';render();}
    else if(d.f)favourite(t);
-   else if(d.o){ui.pick=d.o;render();}
-   else if(d.h){ui.view='play';go(+d.h);}
--  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:next,arrived,finish,report,backup,restore,
-+  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,finish,report,backup,restore,
+@@ -53,11 +55,11 @@ app.addEventListener('click',e=>{
+   else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,finish,report,backup,restore,
      match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
      editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
 -    saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},
@@ -458,10 +355,10 @@ index 0000000..d9ba5bf
 +  $('.stepper .unit').textContent=label;
 +}
 diff --git a/docs/js/views/play.js b/docs/js/views/play.js
-index 3d0ee90..5006d35 100644
+index 0f89248..5006d35 100644
 --- a/docs/js/views/play.js
 +++ b/docs/js/views/play.js
-@@ -1,14 +1,18 @@
+@@ -1,7 +1,9 @@
  import {PARS} from '../clubs.js';
  import {S,hole,course,walking} from '../state.js';
 +import {grouped,mine} from '../live.js';
@@ -472,8 +369,7 @@ index 3d0ee90..5006d35 100644
    const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
    return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
        ${w?'<div class="yards"><div class="main">Next tee<b id="mid">–</b>metres</div></div>':'<div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>'}
-+      ${w?'<button id="arrow" class="tee-arrow waiting" data-a="compass"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 23H31V46H17V23H4Z"/></svg><span role="status">Tap for compass</span></button>':''}
-       <div id="gps" class="gps" role="status"></div>
+@@ -10,6 +12,7 @@ export function playView(){
        ${w?'':'<button class="link" data-a="report">Distance looks wrong</button>'}</section>
      <section class="dock glass">
        <div class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><div><h2>Hole ${S.hole+1}</h2><p class="unit">Par ${h.par}${unsure?' (not confirmed)':''}</p></div><button data-a="nxt" aria-label="Next hole">›</button></div>
@@ -482,48 +378,15 @@ index 3d0ee90..5006d35 100644
          ${w?'<button class="primary" data-a="arrived">Switch to hole</button>':'<button class="primary" data-a="save">Save &amp; next</button>'}</div></section>`;
  }
 diff --git a/docs/sw.js b/docs/sw.js
-index cb84fe1..e8e9005 100644
+index 9a3b0e9..e8e9005 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v56',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
+-const C='golf-v57',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
 +const C='golf-v58',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
-diff --git a/tests/compass.test.mjs b/tests/compass.test.mjs
-new file mode 100644
-index 0000000..e2b7911
---- /dev/null
-+++ b/tests/compass.test.mjs
-@@ -0,0 +1,27 @@
-+import test from 'node:test';
-+import assert from 'node:assert/strict';
-+import {bearing,heading,turnTo,declination} from '../docs/js/geo.js';
-+
-+const near=(a,b)=>assert.ok(Math.abs(turnTo(a,b))<0.5,`${a} is not ${b}`);
-+const here={lat:-29.8,lon:31};
-+
-+test('bearing to a tee north, east, south and west',()=>{
-+  near(bearing(here,{lat:-29.799,lon:31}),0);
-+  near(bearing(here,{lat:-29.8,lon:31.001}),90);
-+  near(bearing(here,{lat:-29.801,lon:31}),180);
-+  near(bearing(here,{lat:-29.8,lon:30.999}),270);
-+});
-+test('phone heading is the same held flat, tilted or upright',()=>{
-+  for(const tilt of [0,45,90])near(heading(270,tilt,0),90);
-+  near(heading(0,30,0),0);
-+});
-+test('turns the short way round',()=>{
-+  assert.equal(turnTo(350,10),20);
-+  assert.equal(turnTo(10,350),-20);
-+  assert.equal(turnTo(-30,330),0);
-+});
-+test('magnetic north correction across South Africa',()=>{
-+  near(declination({lat:-29.84,lon:31.01}),-27.93);
-+  near(declination({lat:-33.92,lon:18.42}),-26.97);
-+  near(declination({lat:-26.2,lon:28.04}),-21.01);
-+});
 diff --git a/tests/scores.test.mjs b/tests/scores.test.mjs
 new file mode 100644
 index 0000000..6b20149

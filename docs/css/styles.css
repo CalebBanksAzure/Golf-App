@@ -388,3 +388,11 @@ body *{font-family:var(--display)}
 .tee-arrow.ahead{border-color:#fff;background:#1e8a2e}
 .tee-arrow.ahead svg{fill:#fff}
 .tee-arrow.waiting svg{opacity:.3}
+
+/* Group games: one box per player, the picked one in gold */
+#group .boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+#group button{min-height:52px;padding:4px 2px;border-radius:14px;line-height:1.15}
+#group button span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}
+#group button b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+#group button[aria-pressed=true]{border-color:#f0d996;background:var(--gold);color:#17130a;text-shadow:none}
+#group p{margin:4px 0 0;text-align:center;font-size:13px;color:var(--soft)}

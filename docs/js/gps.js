@@ -3,6 +3,8 @@ import {aimArrow} from './compass.js';
 import {$,S,ui,hole,course,save,setPoint,walking} from './state.js';
 import {drawMap} from './map.js';
 import {shapes} from './coursedata.js';
+import {mine} from './live.js';
+import {paintGroup} from './views/group.js';
 
 export const gps={fix:null,marking:null,err:''};
 let watch=null;
@@ -41,6 +43,7 @@ function both(a,b){
   return d;
 }
 export function live(){
+  paintGroup();
   const g=$('#gps'); if(!g)return;
   const {fix,marking,err}=gps;
   const age=fix?Math.round((Date.now()-fix.t)/1000):0;
@@ -67,8 +70,8 @@ export function mark(k,done){
 export function watchTees(go){
   setInterval(()=>{
     const f=gps.fix;
-    if(ui.view!=='play'||S.toTee||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
-    const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
+    if(ui.view!=='play'||S.toTee||!f||f.acc>15||!course()||mine()[S.hole]!=null)return;
+    const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&mine()[i]==null&&metres(f,h.tee)<25);
     if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
   },5000);
 }

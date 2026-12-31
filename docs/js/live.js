@@ -1,6 +1,7 @@
 // Live game: up to four phones share one match through Firebase. The state is saved on the phone and resent until it arrives
 import {S,ui,save,applyPars} from './state.js';
 import {LIVE_DB} from './config.js';
+import {counted} from './scores.js';
 
 export const ready=()=>!!LIVE_DB;
 const url=path=>`${LIVE_DB.replace(/\/$/,'')}/games/${path}.json`;
@@ -21,8 +22,34 @@ const newCode=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toStr
 export const players=()=>Object.entries(S.live?.players||{}).filter(([,p])=>!p.left).sort((a,b)=>a[1].n-b[1].n).map(([id,p])=>({id,...p}));
 export const others=()=>players().filter(p=>p.id!==S.live.id);
 export const liveDot=()=>!!S.live&&!(S.live.finished&&others().every(p=>p.done));
-const read=list=>Object.fromEntries(Object.entries(list||{}).map(([id,p])=>[id,{...p,scores:unpack(p.scores)}]));
-const cards=()=>others().map(p=>({name:p.name,scores:p.scores||{}}));
+const read=list=>Object.fromEntries(Object.entries(list||{}).map(([id,p])=>[id,{...p,scores:unpack(p.scores),gave:Object.fromEntries(Object.entries(p.gave||{}).map(([to,s])=>[to,unpack(s)]))}]));
+export const cards=()=>others().map(p=>({name:p.name,scores:card(p.id)}));
+
+// A match this phone is still playing, and whether there is anyone else to score for
+export const inGame=()=>S.live?.state==='live'&&!S.live.finished;
+export const grouped=()=>inGame()&&players().length>1;
+// My own entries. They are kept on the live game after my card is saved
+const own=()=>S.live.finished?S.live.mine:S.scores;
+// What this phone has entered for a player
+export const entry=id=>id===S.live.id?own():S.live.entries?.[id]||{};
+// The scores that count for a player
+export function card(id){
+  const l=S.live, from=Object.entries(l.players).filter(([g])=>g!==l.id&&g!==id).map(([,p])=>p.gave?.[id]);
+  if(id===l.id)return counted(own(),from);
+  return counted(l.players[id]?.scores,[l.entries?.[id],...from]);
+}
+export const mine=()=>inGame()?card(S.live.id):S.scores;
+// The player picked for the score buttons
+export const who=()=>players().some(p=>p.id===ui.who)?ui.who:S.live.id;
+export function enter(d,par){
+  const l=S.live, id=who(), h=S.hole, list=id===l.id?S.scores:((l.entries??={})[id]??={});
+  const from=list[h]??card(id)[h];
+  // The first tap on a blank box puts in par. Going below 1 clears it again
+  const v=from==null?par:from+d;
+  if(v<1)delete list[h];else list[h]=v;
+}
+// Leaving part way: what others entered for me stays on my card
+export function keep(){if(inGame())S.scores=card(S.live.id);}
 const busy=()=>Object.keys(S.scores).length&&!confirm('This clears the unfinished card. Continue?');
 
 // A phone that shows its QR code joins the lobby of the phone that scans it
@@ -53,9 +80,9 @@ export function shareMatch(c){
   S.live.state='live';S.live.date=null;save();
 }
 // My card is saved: keep following the others until the game is closed
-export function finishLive(round){
-  if(S.live?.state!=='live'||S.live.finished)return;
-  Object.assign(S.live,{finished:true,mine:round.scores,date:round.date});
+export function finishLive(round,typed){
+  if(!inGame())return;
+  Object.assign(S.live,{finished:true,mine:typed,date:round.date});
   round.others=cards();
 }
 export function leave(){
@@ -74,7 +101,7 @@ function begin(m){
   while(c.holes.length<m.count)c.holes.push({par:4});
   c.count=m.count;applyPars(c);m.pars.forEach((p,n)=>c.holes[n].par=p);
   Object.assign(S,{c:i,play:m.play,hole:m.play[0],scores:{},toTee:false});
-  S.live.match=m;S.live.state='live';ui.view='play';
+  S.live.match=m;S.live.state='live';S.live.entries={};ui.who=null;ui.view='play';
 }
 let running=false;
 export async function sync(redraw){
@@ -83,13 +110,14 @@ export async function sync(redraw){
   try{
     if(l.match){
       if(l.role==='host'&&!l.matchSent){await call(`${l.code}/match`,'PUT',l.match);l.matchSent=true;save();}
-      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),done:!!l.finished}, text=JSON.stringify(me);
+      const gave=Object.fromEntries(Object.entries(l.entries||{}).map(([id,s])=>[id,pack(s)]));
+      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished}, text=JSON.stringify(me);
       if(text!==l.sent){await call(`${l.code}/players/${l.id}`,'PATCH',me);l.sent=text;save();}
     }
     const game=await call(l.code);
     if(S.live!==l)return;
     const before=JSON.stringify([l.state,l.players]);
-    if(!game||(game.ended&&!l.finished)){S.live=null;save();redraw(true);alert('The live game was ended. Your own scores are still on your card.');return;}
+    if(!game||(game.ended&&!l.finished)){keep();S.live=null;save();redraw(true);alert('The live game was ended. Your own scores are still on your card.');return;}
     if(l.state==='qr'){
       if(!game.host?.lobby)return;
       // Scanned: move from my own QR code to the leader's lobby
@@ -99,7 +127,7 @@ export async function sync(redraw){
     let started=false;
     if(l.role==='guest'&&game.match&&!l.match){begin(game.match);started=true;}
     const round=l.date&&S.rounds.find(r=>r.date===l.date);
-    if(round)round.others=cards();
+    if(round&&!round.locked){round.scores=card(l.id);round.others=cards();}
     const over=l.finished&&others().every(p=>p.done);
     if(over)S.live=null;
     if(over||started||JSON.stringify([l.state,l.players])!==before){save();redraw(started);}

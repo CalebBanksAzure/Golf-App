@@ -4,7 +4,8 @@ import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
 import {render} from './render.js';
 import {startCompass} from './compass.js';
 import {loadCourses} from './coursedata.js';
-import {sync,join,showCode,leave} from './live.js';
+import {sync,join,showCode,leave,keep} from './live.js';
+import {paintGroup} from './views/group.js';
 import {scan,stopCamera} from './scan.js';
 import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
 
@@ -12,7 +13,7 @@ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste
 document.addEventListener('touchstart',()=>{},{passive:true});
 const app=$('#app');
 // Redraw only where the live game shows, so typing and map screens are left alone
-function redraw(changed){if(changed||(['game','done'].includes(ui.view)&&!ui.scanning))render();}
+function redraw(changed){if(changed||(['game','done','card'].includes(ui.view)&&!ui.scanning))render();}
 const failed=e=>alert(e?.message?.startsWith('That QR')?e.message:'Could not connect. Check your signal and try again.');
 async function startScan(){
   ui.scanning=true;render();
@@ -38,13 +39,14 @@ document.addEventListener('click',()=>{if(!lock||lock.released)awake();});
 setInterval(()=>{if(atTee()){navigator.vibrate?.(30);arrived();}else live();},1000);
 
 app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e]'); if(!t||gps.marking)return;
+  const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e],[data-w]'); if(!t||gps.marking)return;
   const d=t.dataset;
   if(d.i)ui.held=+d.i;
   if(d.v){stopCamera();ui.scanning=false;ui.view=d.v;
     // Play goes back to the round in progress, or starts a new one
     if(d.v==='play'&&!(S.play.length&&S.courses[S.c])){ui.pick=null;ui.view='match';}ui.held=null;render();}
   else if(d.e){ui.draft[d.e]=Math.max(1,ui.draft[d.e]+ +d.d);t.parentElement.querySelector('b').textContent=ui.draft[d.e];}
+  else if(d.w){ui.who=d.w;paintGroup();}
   else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
   else if(d.c){ui.pick=S.courses[d.c]?.name;ui.view=ui.pick?'match':'add';render();}
   else if(d.f)favourite(t);
@@ -53,11 +55,11 @@ app.addEventListener('click',e=>{
   else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,finish,report,backup,restore,
     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
-    saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},
+    saveRound:()=>{Object.assign(S.rounds[ui.held],{scores:ui.draft,locked:true});ui.held=null;ui.view='stats';save();render();},
     deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
     endGame,scan:startScan,stopScan:()=>{stopCamera();ui.scanning=false;render();},
     showCode:async()=>{try{await showCode();}catch(e){failed(e);}render();},
-    leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;leave();render();},
+    leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;keep();save();leave();render();},
     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
 });
 app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
