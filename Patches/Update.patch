@@ -1,63 +1,18 @@
-diff --git a/docs/css/styles.css b/docs/css/styles.css
-index eefbe50..7996d48 100644
---- a/docs/css/styles.css
-+++ b/docs/css/styles.css
-@@ -396,3 +396,6 @@ body *{font-family:var(--display)}
- #group button b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
- #group button[aria-pressed=true]{border-color:#f0d996;background:var(--gold);color:#17130a;text-shadow:none}
- #group p{margin:4px 0 0;text-align:center;font-size:13px;color:var(--soft)}
-+
-+/* App version on the Profile page */
-+.version{margin:10px 0 0;text-align:center;font-size:12px;color:var(--soft)}
 diff --git a/docs/js/version.js b/docs/js/version.js
-new file mode 100644
-index 0000000..f36daf9
---- /dev/null
+index f36daf9..169dc34 100644
+--- a/docs/js/version.js
 +++ b/docs/js/version.js
-@@ -0,0 +1,2 @@
-+// Shown under Restore a backup on the Profile page. Raise it with the cache name in sw.js
-+export const VERSION=59;
-diff --git a/docs/js/views/pages.js b/docs/js/views/pages.js
-index ddb90e4..801ec00 100644
---- a/docs/js/views/pages.js
-+++ b/docs/js/views/pages.js
-@@ -1,3 +1,4 @@
-+import {VERSION} from '../version.js';
- import {S,ui,roundStats} from '../state.js';
- import {esc} from './shared.js';
- 
-@@ -29,7 +30,8 @@ export const profileView=()=>`<h2>Profile</h2><section class="form glass stack">
-   <label class="field"><span>HNA membership number</span><input id="hna" value="${esc(S.hna||'')}" maxlength="20" inputmode="numeric"></label>
-   <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
-   <button class="go" data-a="saveName">Save profile</button></section>
--  <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
-+  <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>
-+  <p class="version">Version ${VERSION}</p>`;
- export const addView=()=>`<h2>Add a course</h2><section class="form glass stack"><label class="field"><span>Name</span><input id="name" autocomplete="off"></label>
-   <label class="field"><span>Holes on this course</span><input id="count" type="number" inputmode="numeric" min="1" max="36" value="18"></label></section>
-   <button class="go primary" data-a="addCourse">Save course</button>`;
+@@ -1,2 +1,2 @@
+ // Shown under Restore a backup on the Profile page. Raise it with the cache name in sw.js
+-export const VERSION=59;
++export const VERSION='0.5.9';
 diff --git a/docs/sw.js b/docs/sw.js
-index e8e9005..e354530 100644
+index e354530..082d001 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v58',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
-+const C='golf-v59',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
+-const C='golf-v59',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
++const C='golf-v0.5.9',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
-diff --git a/tests/version.test.mjs b/tests/version.test.mjs
-new file mode 100644
-index 0000000..6777492
---- /dev/null
-+++ b/tests/version.test.mjs
-@@ -0,0 +1,9 @@
-+import test from 'node:test';
-+import assert from 'node:assert/strict';
-+import {readFileSync} from 'node:fs';
-+import {VERSION} from '../docs/js/version.js';
-+
-+test('the version on the Profile page matches the saved copy’s name',()=>{
-+  const sw=readFileSync(new URL('../docs/sw.js',import.meta.url),'utf8');
-+  assert.ok(sw.includes(`'golf-v${VERSION}'`),'Raise VERSION and the cache name together');
-+});
