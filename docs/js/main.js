@@ -6,7 +6,7 @@ import {startCompass} from './compass.js';
 import {loadCourses} from './coursedata.js';
 import {sync,join,showCode,leave,keep} from './live.js';
 import {paintGroup} from './views/group.js';
-import {setMode,saveCard,changed as resultChanged} from './views/done.js';
+import {setMode,saveCard} from './views/done.js';
 import {scan,stopCamera} from './scan.js';
 import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
 
@@ -15,7 +15,7 @@ document.addEventListener('touchstart',()=>{},{passive:true});
 const app=$('#app');
 // Redraw only where the live game shows, so typing and map screens are left alone
 function redraw(changed){
-  // A half-typed handicap or course card is not wiped by another player's score
+  // A half-typed course card is not wiped by another player's score
   if(!changed&&ui.view==='done'&&document.activeElement?.matches('input,select'))return;
   if(changed||(['game','done','card'].includes(ui.view)&&!ui.scanning))render();
 }
@@ -68,7 +68,6 @@ app.addEventListener('click',e=>{
     leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;keep();save();leave();render();},
     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
 });
-app.addEventListener('change',e=>{if(ui.view==='done')resultChanged(e.target);});
 app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
 
 watchTees(go);

@@ -8,7 +8,7 @@ export const NINE_HOLES=['Maidstone Golf Club'];
 export const PARS={
   'Amanzimtoti Country Club':'544344354544443435',
   'Bluff National Park Golf Club':'534444534443445354',
-  'Camelot Country Club':'434344454435344444',
+  'Camelot Country Club':'434344454434344454',
   'Cotswold Downs':'544434345444534345',
   'Durban Country Club':'435344454543453444',
   'Durban Country Club - Beachwood':'435544344453444453',
@@ -17,6 +17,8 @@ export const PARS={
   'Mount Edgecombe - The Woods':'443434453435453444',
   'Royal Durban Golf Club':'434453444543534445',
   'Windsor Park Golf Course':'454344534435435444'};
+// Camelot's first version had the pars of holes 12 and 17 wrong. Courses saved with them are put right
+export const OLD_PARS={'Camelot Country Club':'434344454435344444'};
 // Nine greens played twice from different tees for 18 holes
 export const TWICE=['Camelot Country Club'];
 // Other names and spellings people search for

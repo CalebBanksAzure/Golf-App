@@ -1,5 +1,6 @@
 // Everything saved on the phone, plus small shared helpers
-import {PARS,TWICE} from './clubs.js';
+import {PARS,OLD_PARS,TWICE} from './clubs.js';
+import {readHcp} from './scores.js';
 const KEY='golf1';
 export const POINTS=['tee','front','middle','back'];
 export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
@@ -8,7 +9,10 @@ export const ui={view:'home'};
 const GREEN=['front','middle','back'];
 // Fill in real pars, without overwriting a course whose pars were already changed by hand
 export function applyPars(c){
-  const p=PARS[c.name]; if(!p||c.holes.some(h=>h.par!==4))return;
+  const p=PARS[c.name]; if(!p)return;
+  // Only untouched pars are filled in: all 4s, or exactly the old wrong list
+  const old=c.holes.map(h=>h.par).join('')===OLD_PARS[c.name];
+  if(!old&&c.holes.some(h=>h.par!==4))return;
   while(c.holes.length<p.length)c.holes.push({par:4});
   [...p].forEach((n,i)=>c.holes[i].par=+n);
   if(TWICE.includes(c.name)){
@@ -17,6 +21,12 @@ export function applyPars(c){
   }
 }
 S.courses.forEach(applyPars);
+// Handicaps are whole numbers. A round already under way locks the one on the profile now
+export function tidyHcp(){
+  S.hcp=String(readHcp(S.hcp)??'-');
+  if(S.play.length)S.roundHcp??=S.hcp;
+}
+tidyHcp();
 // Save a marked point. A green that is played twice is saved for both holes
 export function setPoint(c,i,k,p){
   c.holes[i][k]=p;

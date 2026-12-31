@@ -1,4 +1,4 @@
-import {S,ui,course,hole,save,holeRange,setPoint,applyPars,$} from './state.js';
+import {S,ui,course,hole,save,holeRange,setPoint,applyPars,tidyHcp,$} from './state.js';
 import {parseCoords} from './geo.js';
 import {gps,dist} from './gps.js';
 import {render} from './render.js';
@@ -29,7 +29,7 @@ export function startMatch(){
   while(course().holes.length<count)course().holes.push({par:4});
   course().count=count;
   applyPars(course());
-  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';shareMatch(course());save();render();
+  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;S.roundHcp=S.hcp;ui.view='play';shareMatch(course());save();render();
 }
 export function score(d){
   if(grouped())enter(d,hole().par);
@@ -58,7 +58,7 @@ export function finish(){
   const gaps=missing();
   if(!confirm(gaps?`No score yet for:\n${gaps}\nSave this round anyway?`:'Save this round and start a new one?'))return;
   const typed=S.scores;
-  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine(),hcp:S.hcp});
+  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine(),hcp:S.roundHcp??S.hcp});
   const round=S.rounds.at(-1);
   if(inGame())round.others=cards();
   finishLive(round,typed);
@@ -76,12 +76,12 @@ export async function backup(){
 }
 export function restore(){
   const t=prompt('Paste a backup'); if(!t)return;
-  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);S.courses.forEach(applyPars);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
+  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[],roundHcp:undefined},d);S.courses.forEach(applyPars);tidyHcp();ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
 }
 export function saveName(){
-  const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
-  if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
-  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
+  const t=$('#hcp').value.trim(), none=t===''||t==='-';
+  if(!none&&!(/^\d+$/.test(t)&&+t<=54))return alert('Handicap is a whole number from 0 to 54. Leave it empty for none');
+  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':String(+t);S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
 }
 export function addCourse(){
   const name=$('#name').value.trim(), count=+$('#count').value;

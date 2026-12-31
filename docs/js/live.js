@@ -100,7 +100,7 @@ function begin(m){
   const c=S.courses[i];
   while(c.holes.length<m.count)c.holes.push({par:4});
   c.count=m.count;applyPars(c);m.pars.forEach((p,n)=>c.holes[n].par=p);
-  Object.assign(S,{c:i,play:m.play,hole:m.play[0],scores:{},toTee:false});
+  Object.assign(S,{c:i,play:m.play,hole:m.play[0],scores:{},roundHcp:S.hcp,toTee:false});
   S.live.match=m;S.live.state='live';S.live.entries={};ui.who=null;ui.view='play';
 }
 let running=false;
@@ -111,7 +111,7 @@ export async function sync(redraw){
     if(l.match){
       if(l.role==='host'&&!l.matchSent){await call(`${l.code}/match`,'PUT',l.match);l.matchSent=true;save();}
       const gave=Object.fromEntries(Object.entries(l.entries||{}).map(([id,s])=>[id,pack(s)]));
-      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished,hcp:S.hcp}, text=JSON.stringify(me);
+      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished,hcp:S.roundHcp??S.hcp}, text=JSON.stringify(me);
       if(text!==l.sent){await call(`${l.code}/players/${l.id}`,'PATCH',me);l.sent=text;save();}
     }
     const game=await call(l.code);

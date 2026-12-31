@@ -18,9 +18,9 @@ export function winner(cards){
   return {first:cards.map((c,i)=>i).filter(i=>totals[i]===best),margin:rest.length?Math.min(...rest)-best:0,holes:holes.length};
 }
 
-// Stableford (Rule 21.1) with the World Handicap System's 95% allowance for individual play.
-// par is the 18-hole par; a 9-hole course gets the share for its holes
-export const playingHcp=(index,rating,slope,par,holes=18)=>Math.round((index*slope/113+rating-par)*.95*holes/18);
+// Stableford (Rule 21.1), club style: the shots received are the whole handicap. No slope, course rating or allowance.
+// A 9-hole course gets the share for its holes
+export const shotsFor=(hcp,holes=18)=>Math.round(hcp*holes/18);
 // Strokes received on hole i. The lowest stroke index gets the first one. A plus handicap gives them back from the highest
 export function strokesOn(hcp,si,i){
   const n=si.length, rank=si.filter(v=>v<si[i]).length+1;
@@ -35,8 +35,8 @@ export function stableford(scores,pars,si,hcp){
   }));
   return {holes,total:Object.values(holes).reduce((a,x)=>a+x.points,0)};
 }
-// A handicap as typed: 0 to 54 with one decimal, or null if it is not one
+// A handicap as a whole number from 0 to 54, or null for none. A saved 14.2 counts as 14
 export function readHcp(text){
   const t=String(text??'').trim().replace(',','.');
-  return /^\d+(\.\d)?$/.test(t)&&+t<=54?+t:null;
+  return /^\d+(\.\d+)?$/.test(t)&&+t<=54?Math.round(+t):null;
 }

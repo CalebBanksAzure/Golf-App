@@ -423,7 +423,7 @@ body *{font-family:var(--display)}
 .holes em{display:block;font-style:normal;font-size:15px;color:var(--green)}
 .holes i{display:block;height:10px;line-height:10px;font-style:normal;font-size:16px;color:var(--ink)}
 .grand>span:last-child{display:block}
-.pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.result h3 small{display:block;font-size:15px;color:var(--soft)}
 .si{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 12px}
 .si .field{gap:2px;font-size:12px;text-align:center}
 .si .field input{padding:4px 0;font-size:18px}
