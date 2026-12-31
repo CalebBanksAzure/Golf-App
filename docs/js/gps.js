@@ -42,6 +42,15 @@ function both(a,b){
   for(const k of ['fairway','bunker','teebox','water','stream','wood','trees','canopy'])d[k]=[...(a[k]||[]),...(b[k]||[])];
   return d;
 }
+// Tapping the club button again, or changing hole, closes it
+export const driveKey=()=>`${S.rounds.length}:${S.c}:${S.hole}`;
+function paintDrive(here){
+  const out=$('#drive'); if(!out)return;
+  const open=ui.drive===driveKey();
+  out.hidden=!open;$('.drive').setAttribute('aria-pressed',open);
+  if(open)out.innerHTML=here?`From tee <b>${Math.round(metres(hole().tee,here))} m</b>`:'Waiting for GPS';
+}
+
 export function live(){
   paintGroup();
   const g=$('#gps'); if(!g)return;
@@ -52,6 +61,7 @@ export function live(){
   const w=walking(), here=fix&&age<20?fix:null;
   if($('#map'))drawMap($('#map'),w||hole(),here,w?both(shapes(course().name,w.prev),shapes(course().name,S.hole)):shapes(course().name,S.hole));
   if(w)aimArrow(here,w.middle);
+  paintDrive(here);
   if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
   if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
 }
