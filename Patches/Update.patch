@@ -1,420 +1,440 @@
 diff --git a/README.md b/README.md
-index bf588bc..b6bde58 100644
+index b6bde58..77e2706 100644
 --- a/README.md
 +++ b/README.md
-@@ -9,6 +9,7 @@ Run: `npm.cmd start` (or F5 in VS Code). Test: `npm.cmd test`.
+@@ -9,7 +9,7 @@ Run: `npm.cmd start` (or F5 in VS Code). Test: `npm.cmd test`.
  | docs/js/gps.js | Location, marking points, hole detection |
  | docs/js/state.js | Data saved on the phone |
  | docs/js/actions.js | What the buttons do |
-+| docs/js/cards.js | Course ratings and stroke indexes for Stableford |
+-| docs/js/cards.js | Course ratings and stroke indexes for Stableford |
++| docs/js/cards.js | Stroke indexes for Stableford |
  | docs/js/views/ | Play, scorecard and setup screens |
  | tests/ | Checks for the maths |
  
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 909539e..8cc60b2 100644
+index 8cc60b2..aecf02e 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -411,3 +411,19 @@ body *{font-family:var(--display)}
- /* End of round: winner and score against par */
- .winner{margin:4px 0;text-align:center;font:400 28px/1.25 var(--display);color:var(--green)}
- .grand strong small{font-size:24px;color:var(--ink)}
-+
-+/* End of round: Medal or Stableford switch, top right */
-+.mode{position:relative;display:grid;grid-template-columns:1fr 1fr;width:210px;margin-left:auto;padding:3px;border:1px solid var(--line);border-radius:999px;background:#1a1c20}
-+.mode::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);border-radius:999px;background:var(--gold);transition:transform .22s ease}
-+.mode[data-on=stableford]::before{transform:translateX(100%)}
-+.mode button{position:relative;min-height:38px;padding:0 4px;border:0;border-radius:999px;background:none;box-shadow:none;font-size:13.5px;color:var(--soft)}
-+.mode button[aria-pressed=true]{color:#17130a}
-+@media (prefers-reduced-motion:reduce){.mode::before{transition:none}}
-+/* Stableford: points and shots received on each hole, and the course card */
-+.holes em{display:block;font-style:normal;font-size:15px;color:var(--green)}
-+.holes i{display:block;height:10px;line-height:10px;font-style:normal;font-size:16px;color:var(--ink)}
-+.grand>span:last-child{display:block}
-+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
-+.si{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 12px}
-+.si .field{gap:2px;font-size:12px;text-align:center}
-+.si .field input{padding:4px 0;font-size:18px}
+@@ -423,7 +423,7 @@ body *{font-family:var(--display)}
+ .holes em{display:block;font-style:normal;font-size:15px;color:var(--green)}
+ .holes i{display:block;height:10px;line-height:10px;font-style:normal;font-size:16px;color:var(--ink)}
+ .grand>span:last-child{display:block}
+-.pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
++.result h3 small{display:block;font-size:15px;color:var(--soft)}
+ .si{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 12px}
+ .si .field{gap:2px;font-size:12px;text-align:center}
+ .si .field input{padding:4px 0;font-size:18px}
 diff --git a/docs/js/actions.js b/docs/js/actions.js
-index 471303a..78c5430 100644
+index 78c5430..0055163 100644
 --- a/docs/js/actions.js
 +++ b/docs/js/actions.js
+@@ -1,4 +1,4 @@
+-import {S,ui,course,hole,save,holeRange,setPoint,applyPars,$} from './state.js';
++import {S,ui,course,hole,save,holeRange,setPoint,applyPars,tidyHcp,$} from './state.js';
+ import {parseCoords} from './geo.js';
+ import {gps,dist} from './gps.js';
+ import {render} from './render.js';
+@@ -29,7 +29,7 @@ export function startMatch(){
+   while(course().holes.length<count)course().holes.push({par:4});
+   course().count=count;
+   applyPars(course());
+-  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';shareMatch(course());save();render();
++  S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;S.roundHcp=S.hcp;ui.view='play';shareMatch(course());save();render();
+ }
+ export function score(d){
+   if(grouped())enter(d,hole().par);
 @@ -58,7 +58,7 @@ export function finish(){
    const gaps=missing();
    if(!confirm(gaps?`No score yet for:\n${gaps}\nSave this round anyway?`:'Save this round and start a new one?'))return;
    const typed=S.scores;
--  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine()});
-+  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine(),hcp:S.hcp});
+-  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine(),hcp:S.hcp});
++  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine(),hcp:S.roundHcp??S.hcp});
    const round=S.rounds.at(-1);
    if(inGame())round.others=cards();
    finishLive(round,typed);
-diff --git a/docs/js/cards.js b/docs/js/cards.js
-new file mode 100644
-index 0000000..47bbb7f
---- /dev/null
-+++ b/docs/js/cards.js
-@@ -0,0 +1,24 @@
-+// What Stableford needs from each club's card, men's tees.
-+// tees: [course rating, slope] from the GolfRSA course ratings list (published 2018).
-+// si: stroke index for holes 1 to 18. sure: the club's own site or two listings agree
-+const card=(si,sure,tees)=>({si:si.split(' ').map(Number),sure,tees});
-+export const CARDS={
-+  'Amanzimtoti Country Club':card('12 16 6 8 14 2 18 10 4 9 15 7 1 5 17 3 11 13',true,{White:[70.5,127],Blue:[69.1,123],Red:[66.3,116]}),
-+  'Bluff National Park Golf Club':card('14 8 10 4 18 6 12 16 2 7 17 9 3 13 11 15 1 5',true,{White:[72.1,137],Blue:[68.8,127],Red:[65.6,119]}),
-+  'Camelot Country Club':card('15 17 3 11 5 1 9 13 7 16 18 12 10 6 2 14 4 8',false,{White:[69.5,129],Blue:[67.8,125],Red:[64.1,114]}),
-+  'Cotswold Downs':card('6 4 8 10 16 12 18 2 14 7 9 5 15 13 11 17 1 3',false,{Yellow:[75.6,143],White:[72.9,142],Blue:[68.9,138],Pink:[65.8,131]}),
-+  'Durban Country Club':card('5 9 13 17 1 11 7 15 3 12 2 14 8 4 16 6 10 18',false,{Yellow:[73.4,138],White:[72,134],Blue:[69.7,127],Red:[68.2,123]}),
-+  'Durban Country Club - Beachwood':card('5 15 11 13 9 1 17 7 3 4 8 16 6 18 2 12 14 10',false,{Yellow:[72,136],White:[71.2,134],Blue:[68.8,124],Red:[68,121]}),
-+  'Kloof Country Club':card('4 14 2 8 10 12 16 18 6 1 15 17 13 5 3 7 11 9',true,{Yellow:[71,130],White:[70,129],Blue:[67.2,122],Red:[66.5,119]}),
-+  'Mount Edgecombe - The Lakes':card('5 13 17 3 9 7 11 15 1 8 4 18 6 10 14 2 12 16',true,{Yellow:[73.1,135],White:[71.3,134],Blue:[69.6,122],Red:[67.3,118]}),
-+  'Mount Edgecombe - The Woods':card('10 6 16 18 8 2 4 14 12 7 9 15 5 13 17 1 11 3',false,{Yellow:[71.4,134],White:[70.2,131],Blue:[68.6,127],Red:[66.2,123]}),
-+  'Royal Durban Golf Club':card('6 18 8 2 12 10 16 4 14 5 13 11 17 9 1 7 3 15',true,{Yellow:[72.5,131],White:[71.6,128],Blue:[68.9,121],Pink:[67.1,117]}),
-+  'Windsor Park Golf Course':card('7 15 3 9 5 1 13 17 11 4 14 18 6 12 8 16 2 10',true,{Yellow:[71.9,130],White:[70.5,127],Red:[68,121]})
-+};
-+// The card for one course and tee. Details typed in on the phone win over the list above
-+export function courseCard(course,tee){
-+  const base=CARDS[course.name], own=course.card||{};
-+  const tees={...base?.tees,...own.tees}, names=Object.keys(tees);
-+  const picked=names.includes(tee)?tee:names.includes('White')?'White':names[0]||'Card';
-+  return {tee:picked,names,rating:tees[picked],si:own.si||base?.si,sure:!!own.si||!!base?.sure};
-+}
+@@ -76,12 +76,12 @@ export async function backup(){
+ }
+ export function restore(){
+   const t=prompt('Paste a backup'); if(!t)return;
+-  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[]},d);S.courses.forEach(applyPars);ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
++  try{const d=JSON.parse(t);if(!Array.isArray(d.courses))throw 0;Object.assign(S,{play:[],roundHcp:undefined},d);S.courses.forEach(applyPars);tidyHcp();ui.view=S.play.length?'play':'home';save();render();}catch{alert('That backup is not valid');}
+ }
+ export function saveName(){
+-  const t=$('#hcp').value.trim().replace(',','.'), none=t===''||t==='-';
+-  if(!none&&!(/^\d+(\.\d)?$/.test(t)&&+t<=54))return alert('Handicap is a number from 0 to 54, or - for none');
+-  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':t;S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
++  const t=$('#hcp').value.trim(), none=t===''||t==='-';
++  if(!none&&!(/^\d+$/.test(t)&&+t<=54))return alert('Handicap is a whole number from 0 to 54. Leave it empty for none');
++  S.name=$('#who').value.trim()||S.name;S.hcp=none?'-':String(+t);S.club=$('#club').value.trim();S.hna=$('#hna').value.trim();ui.view='home';save();render();
+ }
+ export function addCourse(){
+   const name=$('#name').value.trim(), count=+$('#count').value;
+diff --git a/docs/js/clubs.js b/docs/js/clubs.js
+index db2f894..bfa9176 100644
+--- a/docs/js/clubs.js
++++ b/docs/js/clubs.js
+@@ -8,7 +8,7 @@ export const NINE_HOLES=['Maidstone Golf Club'];
+ export const PARS={
+   'Amanzimtoti Country Club':'544344354544443435',
+   'Bluff National Park Golf Club':'534444534443445354',
+-  'Camelot Country Club':'434344454435344444',
++  'Camelot Country Club':'434344454434344454',
+   'Cotswold Downs':'544434345444534345',
+   'Durban Country Club':'435344454543453444',
+   'Durban Country Club - Beachwood':'435544344453444453',
+@@ -17,6 +17,8 @@ export const PARS={
+   'Mount Edgecombe - The Woods':'443434453435453444',
+   'Royal Durban Golf Club':'434453444543534445',
+   'Windsor Park Golf Course':'454344534435435444'};
++// Camelot's first version had the pars of holes 12 and 17 wrong. Courses saved with them are put right
++export const OLD_PARS={'Camelot Country Club':'434344454435344444'};
+ // Nine greens played twice from different tees for 18 holes
+ export const TWICE=['Camelot Country Club'];
+ // Other names and spellings people search for
 diff --git a/docs/js/live.js b/docs/js/live.js
-index e6cce1d..8579e89 100644
+index 8579e89..91f260c 100644
 --- a/docs/js/live.js
 +++ b/docs/js/live.js
-@@ -10,7 +10,7 @@ async function call(path,method='GET',body){
-   if(!r.ok)throw new Error(r.status);
-   return r.json();
+@@ -100,7 +100,7 @@ function begin(m){
+   const c=S.courses[i];
+   while(c.holes.length<m.count)c.holes.push({par:4});
+   c.count=m.count;applyPars(c);m.pars.forEach((p,n)=>c.holes[n].par=p);
+-  Object.assign(S,{c:i,play:m.play,hole:m.play[0],scores:{},toTee:false});
++  Object.assign(S,{c:i,play:m.play,hole:m.play[0],scores:{},roundHcp:S.hcp,toTee:false});
+   S.live.match=m;S.live.state='live';S.live.entries={};ui.who=null;ui.view='play';
  }
--// Only the first name leaves the phone
-+// Only the first name and handicap leave the phone
- const myName=()=>S.name.trim().split(/\s+/)[0];
- const pack=scores=>Object.fromEntries(Object.entries(scores).map(([h,v])=>['h'+h,v]));
- const unpack=scores=>Object.fromEntries(Object.entries(scores||{}).map(([k,v])=>[+k.slice(1),Number(v)]));
-@@ -23,7 +23,7 @@ export const players=()=>Object.entries(S.live?.players||{}).filter(([,p])=>!p.l
- export const others=()=>players().filter(p=>p.id!==S.live.id);
- export const liveDot=()=>!!S.live&&!(S.live.finished&&others().every(p=>p.done));
- const read=list=>Object.fromEntries(Object.entries(list||{}).map(([id,p])=>[id,{...p,scores:unpack(p.scores),gave:Object.fromEntries(Object.entries(p.gave||{}).map(([to,s])=>[to,unpack(s)]))}]));
--export const cards=()=>others().map(p=>({name:p.name,scores:card(p.id)}));
-+export const cards=()=>others().map(p=>({name:p.name,scores:card(p.id),hcp:p.hcp??'-'}));
- 
- // A match this phone is still playing, and whether there is anyone else to score for
- export const inGame=()=>S.live?.state==='live'&&!S.live.finished;
+ let running=false;
 @@ -111,7 +111,7 @@ export async function sync(redraw){
      if(l.match){
        if(l.role==='host'&&!l.matchSent){await call(`${l.code}/match`,'PUT',l.match);l.matchSent=true;save();}
        const gave=Object.fromEntries(Object.entries(l.entries||{}).map(([id,s])=>[id,pack(s)]));
--      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished}, text=JSON.stringify(me);
-+      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished,hcp:S.hcp}, text=JSON.stringify(me);
+-      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished,hcp:S.hcp}, text=JSON.stringify(me);
++      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished,hcp:S.roundHcp??S.hcp}, text=JSON.stringify(me);
        if(text!==l.sent){await call(`${l.code}/players/${l.id}`,'PATCH',me);l.sent=text;save();}
      }
      const game=await call(l.code);
 diff --git a/docs/js/main.js b/docs/js/main.js
-index c6cbabc..2c905fc 100644
+index 2c905fc..66c4f54 100644
 --- a/docs/js/main.js
 +++ b/docs/js/main.js
-@@ -6,6 +6,7 @@ import {startCompass} from './compass.js';
+@@ -6,7 +6,7 @@ import {startCompass} from './compass.js';
  import {loadCourses} from './coursedata.js';
  import {sync,join,showCode,leave,keep} from './live.js';
  import {paintGroup} from './views/group.js';
-+import {setMode,saveCard,changed as resultChanged} from './views/done.js';
+-import {setMode,saveCard,changed as resultChanged} from './views/done.js';
++import {setMode,saveCard} from './views/done.js';
  import {scan,stopCamera} from './scan.js';
  import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
  
-@@ -13,7 +14,11 @@ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste
- document.addEventListener('touchstart',()=>{},{passive:true});
+@@ -15,7 +15,7 @@ document.addEventListener('touchstart',()=>{},{passive:true});
  const app=$('#app');
  // Redraw only where the live game shows, so typing and map screens are left alone
--function redraw(changed){if(changed||(['game','done','card'].includes(ui.view)&&!ui.scanning))render();}
-+function redraw(changed){
-+  // A half-typed handicap or course card is not wiped by another player's score
-+  if(!changed&&ui.view==='done'&&document.activeElement?.matches('input,select'))return;
-+  if(changed||(['game','done','card'].includes(ui.view)&&!ui.scanning))render();
-+}
- const failed=e=>alert(e?.message?.startsWith('That QR')?e.message:'Could not connect. Check your signal and try again.');
- async function startScan(){
-   ui.scanning=true;render();
-@@ -42,7 +47,7 @@ app.addEventListener('click',e=>{
-   const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e],[data-w]'); if(!t||gps.marking)return;
-   const d=t.dataset;
-   if(d.i)ui.held=+d.i;
--  if(d.v){stopCamera();ui.scanning=false;ui.view=d.v;
-+  if(d.v){stopCamera();ui.scanning=false;ui.view=d.v;ui.cardOpen=false;
-     // Play goes back to the round in progress, or starts a new one
-     if(d.v==='play'&&!(S.play.length&&S.courses[S.c])){ui.pick=null;ui.view='match';}ui.held=null;render();}
-   else if(d.e){ui.draft[d.e]=Math.max(1,ui.draft[d.e]+ +d.d);t.parentElement.querySelector('b').textContent=ui.draft[d.e];}
-@@ -57,11 +62,13 @@ app.addEventListener('click',e=>{
-     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
-     saveRound:()=>{Object.assign(S.rounds[ui.held],{scores:ui.draft,locked:true});ui.held=null;ui.view='stats';save();render();},
-     deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
-+    mode:()=>setMode(t),saveCard,cardToggle:()=>{ui.cardOpen=!t.parentElement.open;},
-     endGame,scan:startScan,stopScan:()=>{stopCamera();ui.scanning=false;render();},
-     showCode:async()=>{try{await showCode();}catch(e){failed(e);}render();},
+ function redraw(changed){
+-  // A half-typed handicap or course card is not wiped by another player's score
++  // A half-typed course card is not wiped by another player's score
+   if(!changed&&ui.view==='done'&&document.activeElement?.matches('input,select'))return;
+   if(changed||(['game','done','card'].includes(ui.view)&&!ui.scanning))render();
+ }
+@@ -68,7 +68,6 @@ app.addEventListener('click',e=>{
      leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;keep();save();leave();render();},
      drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
  });
-+app.addEventListener('change',e=>{if(ui.view==='done')resultChanged(e.target);});
+-app.addEventListener('change',e=>{if(ui.view==='done')resultChanged(e.target);});
  app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
  
  watchTees(go);
-diff --git a/docs/js/render.js b/docs/js/render.js
-index a01eb98..4d1a5dd 100644
---- a/docs/js/render.js
-+++ b/docs/js/render.js
-@@ -11,7 +11,7 @@ import {statsView,coursesView,profileView,addView,editView} from './views/pages.
- 
- import {gameView} from './views/game.js';
- import {clubView} from './views/club.js';
--import {doneView} from './views/done.js';
-+import {doneView,modeSwitch} from './views/done.js';
- 
- const views={game:gameView,club:clubView,done:doneView,play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
- const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
-@@ -28,6 +28,8 @@ export function render(){
-   if(ui.view==='match'){paint(back,matchView(),nav());return;}
-   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
-   applyMap(course());
--  const top=ui.view==='play'?back.replace('</header>',`<button class="back end" data-a="endGame">End game</button></header>`):back;
-+  // Extra controls that sit beside Back
-+  const extra=ui.view==='play'?'<button class="back end" data-a="endGame">End game</button>':ui.view==='done'?modeSwitch():'';
-+  const top=back.replace('</header>',`${extra}</header>`);
-   paint(ui.view==='home'?'':top,views[ui.view](),nav()); live();
- }
 diff --git a/docs/js/scores.js b/docs/js/scores.js
-index d9bbb1e..5d88934 100644
+index 5d88934..53d8728 100644
 --- a/docs/js/scores.js
 +++ b/docs/js/scores.js
-@@ -17,3 +17,26 @@ export function winner(cards){
-   const rest=totals.filter(t=>t>best);
+@@ -18,9 +18,9 @@ export function winner(cards){
    return {first:cards.map((c,i)=>i).filter(i=>totals[i]===best),margin:rest.length?Math.min(...rest)-best:0,holes:holes.length};
  }
-+
-+// Stableford (Rule 21.1) with the World Handicap System's 95% allowance for individual play.
-+// par is the 18-hole par; a 9-hole course gets the share for its holes
-+export const playingHcp=(index,rating,slope,par,holes=18)=>Math.round((index*slope/113+rating-par)*.95*holes/18);
-+// Strokes received on hole i. The lowest stroke index gets the first one. A plus handicap gives them back from the highest
-+export function strokesOn(hcp,si,i){
-+  const n=si.length, rank=si.filter(v=>v<si[i]).length+1;
-+  return Math.floor(hcp/n)+(rank<=(hcp%n+n)%n?1:0);
+ 
+-// Stableford (Rule 21.1) with the World Handicap System's 95% allowance for individual play.
+-// par is the 18-hole par; a 9-hole course gets the share for its holes
+-export const playingHcp=(index,rating,slope,par,holes=18)=>Math.round((index*slope/113+rating-par)*.95*holes/18);
++// Stableford (Rule 21.1), club style: the shots received are the whole handicap. No slope, course rating or allowance.
++// A 9-hole course gets the share for its holes
++export const shotsFor=(hcp,holes=18)=>Math.round(hcp*holes/18);
+ // Strokes received on hole i. The lowest stroke index gets the first one. A plus handicap gives them back from the highest
+ export function strokesOn(hcp,si,i){
+   const n=si.length, rank=si.filter(v=>v<si[i]).length+1;
+@@ -35,8 +35,8 @@ export function stableford(scores,pars,si,hcp){
+   }));
+   return {holes,total:Object.values(holes).reduce((a,x)=>a+x.points,0)};
+ }
+-// A handicap as typed: 0 to 54 with one decimal, or null if it is not one
++// A handicap as a whole number from 0 to 54, or null for none. A saved 14.2 counts as 14
+ export function readHcp(text){
+   const t=String(text??'').trim().replace(',','.');
+-  return /^\d+(\.\d)?$/.test(t)&&+t<=54?+t:null;
++  return /^\d+(\.\d+)?$/.test(t)&&+t<=54?Math.round(+t):null;
+ }
+diff --git a/docs/js/state.js b/docs/js/state.js
+index 5026488..5466f32 100644
+--- a/docs/js/state.js
++++ b/docs/js/state.js
+@@ -1,5 +1,6 @@
+ // Everything saved on the phone, plus small shared helpers
+-import {PARS,TWICE} from './clubs.js';
++import {PARS,OLD_PARS,TWICE} from './clubs.js';
++import {readHcp} from './scores.js';
+ const KEY='golf1';
+ export const POINTS=['tee','front','middle','back'];
+ export const S={courses:[],c:0,hole:0,toTee:false,play:[],scores:{},rounds:[],log:[],name:'Caleb',hcp:'-',club:'',hna:'',favs:[]};
+@@ -8,7 +9,10 @@ export const ui={view:'home'};
+ const GREEN=['front','middle','back'];
+ // Fill in real pars, without overwriting a course whose pars were already changed by hand
+ export function applyPars(c){
+-  const p=PARS[c.name]; if(!p||c.holes.some(h=>h.par!==4))return;
++  const p=PARS[c.name]; if(!p)return;
++  // Only untouched pars are filled in: all 4s, or exactly the old wrong list
++  const old=c.holes.map(h=>h.par).join('')===OLD_PARS[c.name];
++  if(!old&&c.holes.some(h=>h.par!==4))return;
+   while(c.holes.length<p.length)c.holes.push({par:4});
+   [...p].forEach((n,i)=>c.holes[i].par=+n);
+   if(TWICE.includes(c.name)){
+@@ -17,6 +21,12 @@ export function applyPars(c){
+   }
+ }
+ S.courses.forEach(applyPars);
++// Handicaps are whole numbers. A round already under way locks the one on the profile now
++export function tidyHcp(){
++  S.hcp=String(readHcp(S.hcp)??'-');
++  if(S.play.length)S.roundHcp??=S.hcp;
 +}
-+// Net par is 2 points, one more for each shot better, nothing for net double bogey or worse
-+export const points=(gross,par,strokes)=>Math.max(0,2+par+strokes-gross);
-+export function stableford(scores,pars,si,hcp){
-+  const holes=Object.fromEntries(Object.entries(scores).map(([h,v])=>{
-+    const strokes=strokesOn(hcp,si,+h);
-+    return [h,{strokes,points:points(v,pars[h]??4,strokes)}];
-+  }));
-+  return {holes,total:Object.values(holes).reduce((a,x)=>a+x.points,0)};
-+}
-+// A handicap as typed: 0 to 54 with one decimal, or null if it is not one
-+export function readHcp(text){
-+  const t=String(text??'').trim().replace(',','.');
-+  return /^\d+(\.\d)?$/.test(t)&&+t<=54?+t:null;
-+}
++tidyHcp();
+ // Save a marked point. A green that is played twice is saved for both holes
+ export function setPoint(c,i,k,p){
+   c.holes[i][k]=p;
 diff --git a/docs/js/version.js b/docs/js/version.js
-index 5b9861c..d3e3ae3 100644
+index d3e3ae3..14e9f77 100644
 --- a/docs/js/version.js
 +++ b/docs/js/version.js
 @@ -1,2 +1,2 @@
  // Shown under Restore a backup on the Profile page. Raise it with the cache name in sw.js
--export const VERSION='0.6.1';
-+export const VERSION='0.7.0';
+-export const VERSION='0.7.0';
++export const VERSION='0.8.0';
+diff --git a/docs/js/views/card.js b/docs/js/views/card.js
+index 509384e..9891800 100644
+--- a/docs/js/views/card.js
++++ b/docs/js/views/card.js
+@@ -5,8 +5,8 @@ import {sheet} from './game.js';
+ export function cardView(){
+     const scores=mine(), played=Object.entries(scores), tot=played.reduce((a,[,v])=>a+v,0), par=played.reduce((a,[i])=>a+course().holes[i].par,0);
+   // Handicap strokes are shared out by the number of holes played
+-  const net=S.hcp!=='-'&&played.length?tot-Math.round(S.hcp*played.length/18):null;
++  const hcp=S.roundHcp??S.hcp, net=hcp!=='-'&&played.length?tot-Math.round(hcp*played.length/18):null;
+   return `<h2>${esc(course().name)}</h2>
+-    <p class="total">${tot} <small>(${tot-par>0?'+':''}${tot-par})</small></p>${net===null?'':`<p class="label">Net ${net} with handicap ${esc(S.hcp)}</p>`}${grouped()?sheet(S.play,course().holes.map(h=>h.par),[{name:S.name,scores},...cards()]):`<section class="sheet glass"><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${scores[i]??''}</td></tr>`;}).join('')}</table></section>`}
++    <p class="total">${tot} <small>(${tot-par>0?'+':''}${tot-par})</small></p>${net===null?'':`<p class="label">Net ${net} with handicap ${esc(hcp)}</p>`}${grouped()?sheet(S.play,course().holes.map(h=>h.par),[{name:S.name,scores},...cards()]):`<section class="sheet glass"><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${scores[i]??''}</td></tr>`;}).join('')}</table></section>`}
+     <button class="go primary" data-a="finish">Finish round</button>`;
+ }
 diff --git a/docs/js/views/done.js b/docs/js/views/done.js
-index dce9082..1cf4ef7 100644
+index 1cf4ef7..c9f8ddc 100644
 --- a/docs/js/views/done.js
 +++ b/docs/js/views/done.js
-@@ -1,30 +1,118 @@
--import {S,ui} from '../state.js';
-+import {S,ui,save} from '../state.js';
+@@ -1,7 +1,7 @@
+ import {S,ui,save} from '../state.js';
  import {esc} from './shared.js';
  import {others} from '../live.js';
--import {toPar,parText,winner} from '../scores.js';
-+import {toPar,parText,winner,playingHcp,stableford,readHcp} from '../scores.js';
-+import {courseCard} from '../cards.js';
+-import {toPar,parText,winner,playingHcp,stableford,readHcp} from '../scores.js';
++import {toPar,parText,winner,shotsFor,stableford,readHcp} from '../scores.js';
+ import {courseCard} from '../cards.js';
  
-+const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
-+const holesOf=r=>{const c=S.courses.find(c=>c.name===r.course);return {c,list:c?.holes.slice(0,c.count||c.holes.length)||[]};};
-+// The switch at the top right: Medal counts shots, Stableford counts points
-+export const modeSwitch=()=>{
-+  const on=S.mode==='stableford'?'stableford':'medal';
-+  return `<div class="mode" role="group" aria-label="Scoring" data-on="${on}">${['medal','stableford'].map(m=>`<button data-a="mode" data-s="${m}" aria-pressed="${m===on}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>`;
-+};
-+// Slides the switch where it sits, so only the results below are redrawn
-+export function setMode(button){
-+  S.mode=button.dataset.s;save();
-+  const box=button.parentElement;box.dataset.on=S.mode;
-+  for(const b of box.children)b.setAttribute('aria-pressed',b===button);
-+  repaint();
-+}
-+const repaint=()=>{document.querySelector('.screen').innerHTML=doneView();};
-+
-+// Everyone on this round, with the handicap they played off. Mine is first
-+function players(r){
-+  const typed=r.hcps||{};
-+  return [{key:'',name:S.name,scores:r.scores,hcp:r.hcp??S.hcp},...(r.others||(r.partner?[r.partner]:[])).map(p=>({...p,key:p.name}))]
-+    .map(p=>({...p,index:readHcp(typed[p.key]??p.hcp)}));
-+}
-+// Points for each player, once the course card and their handicap are known
-+function scored(r,cards){
-+  const {c,list}=holesOf(r);
-+  if(!c)return {cards};
-+  const card=courseCard(c,r.tee||S.tee), pars=list.map(h=>h.par);
-+  const ready=!!card.rating&&card.si?.length>=list.length;
-+  if(!ready)return {card,cards,ready};
-+  const si=card.si.slice(0,list.length), par=pars.reduce((a,v)=>a+v,0)*18/list.length;
-+  return {card,ready,cards:cards.map(p=>{
-+    if(p.index===null)return p;
-+    const playing=playingHcp(p.index,...card.rating,par,list.length);
-+    return {...p,playing,result:stableford(p.scores,pars,si,playing)};
-+  })};
-+}
-+const hcpField=p=>`<label class="field"><span>${p.key?`Handicap for ${esc(p.name)}`:'Your handicap'}, to get points</span><input data-hcp="${esc(p.key)}" inputmode="decimal" maxlength="4" autocomplete="off"></label>`;
+ const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
+@@ -20,27 +20,21 @@ export function setMode(button){
+ }
+ const repaint=()=>{document.querySelector('.screen').innerHTML=doneView();};
+ 
+-// Everyone on this round, with the handicap they played off. Mine is first
++// Everyone on this round, with the handicap locked when it started. Mine is first
+ function players(r){
+-  const typed=r.hcps||{};
+   return [{key:'',name:S.name,scores:r.scores,hcp:r.hcp??S.hcp},...(r.others||(r.partner?[r.partner]:[])).map(p=>({...p,key:p.name}))]
+-    .map(p=>({...p,index:readHcp(typed[p.key]??p.hcp)}));
++    .map(p=>({...p,index:readHcp(p.hcp)}));
+ }
+-// Points for each player, once the course card and their handicap are known
++// Points for each player with a handicap, once the stroke index is known
+ function scored(r,cards){
+   const {c,list}=holesOf(r);
+   if(!c)return {cards};
+-  const card=courseCard(c,r.tee||S.tee), pars=list.map(h=>h.par);
+-  const ready=!!card.rating&&card.si?.length>=list.length;
++  const card=courseCard(c), pars=list.map(h=>h.par);
++  const ready=card.si?.length>=list.length;
+   if(!ready)return {card,cards,ready};
+-  const si=card.si.slice(0,list.length), par=pars.reduce((a,v)=>a+v,0)*18/list.length;
+-  return {card,ready,cards:cards.map(p=>{
+-    if(p.index===null)return p;
+-    const playing=playingHcp(p.index,...card.rating,par,list.length);
+-    return {...p,playing,result:stableford(p.scores,pars,si,playing)};
+-  })};
++  const si=card.si.slice(0,list.length);
++  return {card,ready,cards:cards.map(p=>p.index===null?p:{...p,result:stableford(p.scores,pars,si,shotsFor(p.index,list.length))})};
+ }
+-const hcpField=p=>`<label class="field"><span>${p.key?`Handicap for ${esc(p.name)}`:'Your handicap'}, to get points</span><input data-hcp="${esc(p.key)}" inputmode="decimal" maxlength="4" autocomplete="off"></label>`;
  // One card per player: the shots for each hole, then the total, big enough to copy into another app
--function card(name,scores,pars){
--  const holes=Object.entries(scores).sort((a,b)=>a[0]-b[0]);
--  return `<section class="card glass result"><h3>${esc(name)}</h3>
--    <div class="holes">${holes.map(([h,v])=>`<div><b>${v}</b><small>Hole ${+h+1}</small></div>`).join('')}</div>
--    <p class="grand"><span>Total, ${holes.length} hole${holes.length===1?'':'s'}</span><strong>${holes.reduce((a,[,v])=>a+v,0)}${holes.length?` <small>${parText(toPar(scores,pars))}</small>`:''}</strong></p></section>`;
-+function card(p,pars,points){
-+  const holes=Object.entries(p.scores).sort((a,b)=>a[0]-b[0]), res=points?p.result:null;
-+  const shots=holes.reduce((a,[,v])=>a+v,0);
-+  const cell=([h,v])=>{
-+    const x=res?.holes[h], dots=x?.strokes>0?'•'.repeat(x.strokes):x?.strokes<0?'+':'';
-+    return `<div><b>${v}</b><small>Hole ${+h+1}</small>${x?`<em>${plural(x.points,'pt')}</em>${dots?`<i aria-label="${x.strokes>0?plural(x.strokes,'shot')+' received':'one shot given back'}">${dots}</i>`:''}`:''}</div>`;
-+  };
-+  const total=res?`<strong>${res.total} <small>${res.total===1?'point':'points'}</small></strong><span>${plural(shots,'shot')}, playing handicap ${p.playing<0?`+${-p.playing}`:p.playing}</span>`
-+    :`<strong>${shots}${holes.length?` <small>${parText(toPar(p.scores,pars))}</small>`:''}</strong>`;
-+  return `<section class="card glass result"><h3>${esc(p.name)}</h3>
-+    <div class="holes">${holes.map(cell).join('')}</div>
-+    <p class="grand"><span>Total, ${plural(holes.length,'hole')}</span>${total}</p>${points&&p.index===null?hcpField(p):''}</section>`;
+ function card(p,pars,points){
+   const holes=Object.entries(p.scores).sort((a,b)=>a[0]-b[0]), res=points?p.result:null;
+@@ -49,19 +43,22 @@ function card(p,pars,points){
+     const x=res?.holes[h], dots=x?.strokes>0?'•'.repeat(x.strokes):x?.strokes<0?'+':'';
+     return `<div><b>${v}</b><small>Hole ${+h+1}</small>${x?`<em>${plural(x.points,'pt')}</em>${dots?`<i aria-label="${x.strokes>0?plural(x.strokes,'shot')+' received':'one shot given back'}">${dots}</i>`:''}`:''}</div>`;
+   };
+-  const total=res?`<strong>${res.total} <small>${res.total===1?'point':'points'}</small></strong><span>${plural(shots,'shot')}, playing handicap ${p.playing<0?`+${-p.playing}`:p.playing}</span>`
++  const total=res?`<strong>${res.total} <small>${res.total===1?'point':'points'}</small></strong><span>${plural(shots,'shot')}</span>`
+     :`<strong>${shots}${holes.length?` <small>${parText(toPar(p.scores,pars))}</small>`:''}</strong>`;
+-  return `<section class="card glass result"><h3>${esc(p.name)}</h3>
++  return `<section class="card glass result"><h3>${esc(p.name)} <small>${p.index===null?'No handicap':`Handicap ${p.index}`}</small></h3>
+     <div class="holes">${holes.map(cell).join('')}</div>
+-    <p class="grand"><span>Total, ${plural(holes.length,'hole')}</span>${total}</p>${points&&p.index===null?hcpField(p):''}</section>`;
++    <p class="grand"><span>Total, ${plural(holes.length,'hole')}</span>${total}</p>${points&&p.index===null?'<p class="label">No Stableford score without a handicap.</p>':''}</section>`;
  }
  // The line at the top: who won, and by how much
--function headline(cards,r){
--  const w=winner(cards); if(!w)return '';
--  const names=w.first.map(i=>i?esc(cards[i].name):'You');
--  const text=names.length>1?`${names.slice(0,-1).join(', ')} and ${names.at(-1)} tied`:`${names[0]} won by ${w.margin}`;
-+function headline(cards,r,points){
-+  let first,margin,compared;
-+  if(points){
-+    if(cards.length<2||!cards.every(p=>p.result))return '';
-+    const totals=cards.map(p=>p.result.total), best=Math.max(...totals), rest=totals.filter(t=>t<best);
-+    first=totals.flatMap((t,i)=>t===best?[i]:[]);margin=rest.length?plural(best-Math.max(...rest),'point'):'';
-+  }else{
-+    const w=winner(cards); if(!w)return '';
-+    first=w.first;margin=w.margin;compared=w.holes;
-+  }
-+  const names=first.map(i=>i?esc(cards[i].name):'You');
-+  const text=names.length>1?`${names.slice(0,-1).join(', ')} and ${names.at(-1)} tied`:`${names[0]} won by ${margin}`;
+ function headline(cards,r,points){
+-  let first,margin,compared;
++  let first,margin,compared,left='';
+   if(points){
+-    if(cards.length<2||!cards.every(p=>p.result))return '';
+-    const totals=cards.map(p=>p.result.total), best=Math.max(...totals), rest=totals.filter(t=>t<best);
+-    first=totals.flatMap((t,i)=>t===best?[i]:[]);margin=rest.length?plural(best-Math.max(...rest),'point'):'';
++    // Only players with a handicap can win on points
++    const ranked=cards.flatMap((p,i)=>p.result?[[i,p.result.total]]:[]);
++    if(ranked.length<2)return '';
++    const best=Math.max(...ranked.map(x=>x[1])), rest=ranked.map(x=>x[1]).filter(t=>t<best);
++    first=ranked.filter(x=>x[1]===best).map(x=>x[0]);margin=rest.length?plural(best-Math.max(...rest),'point'):'';
++    if(ranked.length<cards.length)left='Players with no handicap are not included.';
+   }else{
+     const w=winner(cards); if(!w)return '';
+     first=w.first;margin=w.margin;compared=w.holes;
+@@ -70,44 +67,28 @@ function headline(cards,r,points){
+   const text=names.length>1?`${names.slice(0,-1).join(', ')} and ${names.at(-1)} tied`:`${names[0]} won by ${margin}`;
    const most=Math.max(...cards.map(c=>Object.keys(c.scores).length));
--  const notes=[w.holes<most?`Compared on the ${w.holes} hole${w.holes===1?'':'s'} everyone scored.`:'',
-+  const notes=[compared<most?`Compared on the ${plural(compared,'hole')} everyone scored.`:'',
-     S.live?.date===r.date&&others().some(p=>!p.done)?'Others are still scoring, so this can change.':''].filter(Boolean).join(' ');
+   const notes=[compared<most?`Compared on the ${plural(compared,'hole')} everyone scored.`:'',
+-    S.live?.date===r.date&&others().some(p=>!p.done)?'Others are still scoring, so this can change.':''].filter(Boolean).join(' ');
++    S.live?.date===r.date&&others().some(p=>!p.done)?'Others are still scoring, so this can change.':'',left].filter(Boolean).join(' ');
    return `<section class="card glass"><p class="winner">${text}</p>${notes?`<p class="label">${notes}</p>`:''}</section>`;
  }
--export function doneView(){
-+const num=(id,label,v,attrs='')=>`<label class="field"><span>${label}</span><input id="${id}" inputmode="decimal" autocomplete="off" value="${v??''}" ${attrs}></label>`;
-+// Tee choice, and the course card so it can be checked or corrected
-+function setup(r,{card,ready}){
-+  if(!card)return '<p class="label">This course is no longer saved, so points cannot be worked out.</p>';
-+  const count=holesOf(r).list.length;
-+  const note=!ready?'Add the rating, slope and stroke index from the scorecard to get points.'
-+    :card.sure?'':'The stroke index for this course is not confirmed. Check it against your scorecard.';
-+  return `<section class="card glass stack">${card.names.length>1?`<label class="field"><span>Tee played</span><select id="tee">${card.names.map(t=>`<option${t===card.tee?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:''}
-+    ${note?`<p class="label">${note}</p>`:''}
-+    <details ${ready&&!ui.cardOpen?'':'open'}><summary data-a="cardToggle">Course card</summary>
-+      <div class="pairs">${num('rating','Rating, 18 holes',card.rating?.[0])}${num('slope','Slope',card.rating?.[1])}</div>
-+      <p class="label">Stroke index for each hole</p>
-+      <div class="si">${Array.from({length:count},(_,i)=>num(`si${i}`,i+1,card.si?.[i],'maxlength="2"')).join('')}</div>
-+      <button class="go" data-a="saveCard">Save course card</button></details></section>`;
-+}
-+export function saveCard(){
-+  const r=S.rounds[ui.held], {c,list}=holesOf(r), value=id=>+document.getElementById(id).value.trim().replace(',','.');
-+  const rating=value('rating'), slope=value('slope'), si=list.map((h,i)=>value(`si${i}`));
-+  if(!(rating>=25&&rating<=90))return alert('Course rating is a number such as 70.5');
-+  if(!(Number.isInteger(slope)&&slope>=55&&slope<=155))return alert('Slope is a whole number from 55 to 155');
-+  const max=Math.max(18,list.length);
-+  if(!si.every(v=>Number.isInteger(v)&&v>=1&&v<=max)||new Set(si).size!==si.length)return alert(`Give each hole its own stroke index from 1 to ${max}`);
-+  const {tee}=courseCard(c,r.tee||S.tee);
-+  c.card={si,tees:{...c.card?.tees,[tee]:[rating,slope]}};ui.cardOpen=false;save();repaint();
-+}
-+// The tee and handicap boxes save as soon as they change
-+export function changed(input){
-   const r=S.rounds[ui.held];
--  const holes=S.courses.find(c=>c.name===r.course)?.holes||[], pars=holes.map(h=>h.par);
--  const cards=[{name:S.name,scores:r.scores},...(r.others||(r.partner?[r.partner]:[]))];
-+  if(input.id==='tee')r.tee=S.tee=input.value;
-+  else if(input.dataset.hcp!==undefined){
-+    const n=readHcp(input.value);
-+    if(n===null){if(input.value.trim())alert('Handicap is a number from 0 to 54');return;}
-+    (r.hcps??={})[input.dataset.hcp]=n;
-+  }else return;
-+  save();repaint();
-+}
-+export function doneView(){
-+  const r=S.rounds[ui.held], pars=holesOf(r).list.map(h=>h.par), points=S.mode==='stableford';
-+  const game=points?scored(r,players(r)):{cards:players(r)};
-   return `<h2>${esc(r.course)}</h2><p class="label">Round saved, ${new Date(r.date).toLocaleDateString('en-GB')}</p>
--  ${headline(cards,r)}${cards.map(p=>card(p.name,p.scores,pars)).join('')}
-+  ${headline(game.cards,r,points)}${game.cards.map(p=>card(p,pars,points)).join('')}${points?setup(r,game):''}
-   <button class="go primary" data-v="home">Done</button>`;
+ const num=(id,label,v,attrs='')=>`<label class="field"><span>${label}</span><input id="${id}" inputmode="decimal" autocomplete="off" value="${v??''}" ${attrs}></label>`;
+-// Tee choice, and the course card so it can be checked or corrected
++// The stroke index, so it can be checked against the scorecard or corrected
+ function setup(r,{card,ready}){
+   if(!card)return '<p class="label">This course is no longer saved, so points cannot be worked out.</p>';
+   const count=holesOf(r).list.length;
+-  const note=!ready?'Add the rating, slope and stroke index from the scorecard to get points.'
++  const note=!ready?'Add the stroke index from the scorecard to get points.'
+     :card.sure?'':'The stroke index for this course is not confirmed. Check it against your scorecard.';
+-  return `<section class="card glass stack">${card.names.length>1?`<label class="field"><span>Tee played</span><select id="tee">${card.names.map(t=>`<option${t===card.tee?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:''}
+-    ${note?`<p class="label">${note}</p>`:''}
++  return `<section class="card glass stack">${note?`<p class="label">${note}</p>`:''}
+     <details ${ready&&!ui.cardOpen?'':'open'}><summary data-a="cardToggle">Course card</summary>
+-      <div class="pairs">${num('rating','Rating, 18 holes',card.rating?.[0])}${num('slope','Slope',card.rating?.[1])}</div>
+       <p class="label">Stroke index for each hole</p>
+       <div class="si">${Array.from({length:count},(_,i)=>num(`si${i}`,i+1,card.si?.[i],'maxlength="2"')).join('')}</div>
+       <button class="go" data-a="saveCard">Save course card</button></details></section>`;
  }
+ export function saveCard(){
+-  const r=S.rounds[ui.held], {c,list}=holesOf(r), value=id=>+document.getElementById(id).value.trim().replace(',','.');
+-  const rating=value('rating'), slope=value('slope'), si=list.map((h,i)=>value(`si${i}`));
+-  if(!(rating>=25&&rating<=90))return alert('Course rating is a number such as 70.5');
+-  if(!(Number.isInteger(slope)&&slope>=55&&slope<=155))return alert('Slope is a whole number from 55 to 155');
++  const r=S.rounds[ui.held], {c,list}=holesOf(r);
++  const si=list.map((h,i)=>+document.getElementById(`si${i}`).value.trim());
+   const max=Math.max(18,list.length);
+   if(!si.every(v=>Number.isInteger(v)&&v>=1&&v<=max)||new Set(si).size!==si.length)return alert(`Give each hole its own stroke index from 1 to ${max}`);
+-  const {tee}=courseCard(c,r.tee||S.tee);
+-  c.card={si,tees:{...c.card?.tees,[tee]:[rating,slope]}};ui.cardOpen=false;save();repaint();
+-}
+-// The tee and handicap boxes save as soon as they change
+-export function changed(input){
+-  const r=S.rounds[ui.held];
+-  if(input.id==='tee')r.tee=S.tee=input.value;
+-  else if(input.dataset.hcp!==undefined){
+-    const n=readHcp(input.value);
+-    if(n===null){if(input.value.trim())alert('Handicap is a number from 0 to 54');return;}
+-    (r.hcps??={})[input.dataset.hcp]=n;
+-  }else return;
+-  save();repaint();
++  c.card={si};ui.cardOpen=false;save();repaint();
+ }
+ export function doneView(){
+   const r=S.rounds[ui.held], pars=holesOf(r).list.map(h=>h.par), points=S.mode==='stableford';
+diff --git a/docs/js/views/pages.js b/docs/js/views/pages.js
+index 801ec00..d87bce0 100644
+--- a/docs/js/views/pages.js
++++ b/docs/js/views/pages.js
+@@ -28,7 +28,7 @@ export const coursesView=()=>`<h2>Courses</h2>${S.courses.map((c,i)=>`<button cl
+ export const profileView=()=>`<h2>Profile</h2><section class="form glass stack"><label class="field"><span>Your name</span><input id="who" value="${esc(S.name)}" maxlength="30"></label>
+   <label class="field"><span>My golf club</span><input id="club" value="${esc(S.club)}" maxlength="50"></label>
+   <label class="field"><span>HNA membership number</span><input id="hna" value="${esc(S.hna||'')}" maxlength="20" inputmode="numeric"></label>
+-  <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
++  <label class="field"><span>Handicap, whole number (empty for none)</span><input id="hcp" value="${esc(S.hcp==='-'?'':S.hcp)}" maxlength="2" inputmode="numeric" autocomplete="off"></label>
+   <button class="go" data-a="saveName">Save profile</button></section>
+   <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>
+   <p class="version">Version ${VERSION}</p>`;
 diff --git a/docs/sw.js b/docs/sw.js
-index 0b88198..2647d81 100644
+index 2647d81..18b83c2 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v0.6.1',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
-+const C='golf-v0.7.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/cards.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
+-const C='golf-v0.7.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/cards.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
++const C='golf-v0.8.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/cards.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
 diff --git a/tests/scores.test.mjs b/tests/scores.test.mjs
-index afc6ab4..ec2331a 100644
+index ec2331a..67b0647 100644
 --- a/tests/scores.test.mjs
 +++ b/tests/scores.test.mjs
-@@ -1,6 +1,10 @@
+@@ -1,6 +1,6 @@
  import test from 'node:test';
  import assert from 'node:assert/strict';
--import {counted,toPar,parText,winner} from '../docs/js/scores.js';
-+import {counted,toPar,parText,winner,playingHcp,strokesOn,points,stableford,readHcp} from '../docs/js/scores.js';
-+import {CARDS,courseCard} from '../docs/js/cards.js';
-+import {PARS} from '../docs/js/clubs.js';
-+
-+const SI=Array.from({length:18},(_,i)=>i+1);
+-import {counted,toPar,parText,winner,playingHcp,strokesOn,points,stableford,readHcp} from '../docs/js/scores.js';
++import {counted,toPar,parText,winner,shotsFor,strokesOn,points,stableford,readHcp} from '../docs/js/scores.js';
+ import {CARDS,courseCard} from '../docs/js/cards.js';
+ import {PARS} from '../docs/js/clubs.js';
  
- test('the player’s own score always wins',()=>{
-   assert.deepEqual(counted({12:5},[{12:6},{12:4}]),{12:5});
-@@ -22,3 +26,34 @@ test('the winner is compared on holes everyone scored',()=>{
+@@ -26,10 +26,12 @@ test('the winner is compared on holes everyone scored',()=>{
    assert.deepEqual(winner([{scores:{0:4}},{scores:{0:4}}]),{first:[0,1],margin:0,holes:1});
    assert.equal(winner([{scores:{0:4}}]),null);
  });
-+test('playing handicap is 95% of the course handicap, rounded once',()=>{
-+  assert.equal(playingHcp(14.2,72,134,72),16);
-+  assert.equal(playingHcp(18,70,129,70),20);
-+  assert.equal(playingHcp(18,70,113,70,9),9);
+-test('playing handicap is 95% of the course handicap, rounded once',()=>{
+-  assert.equal(playingHcp(14.2,72,134,72),16);
+-  assert.equal(playingHcp(18,70,129,70),20);
+-  assert.equal(playingHcp(18,70,113,70,9),9);
++test('shots received are the whole handicap',()=>{
++  assert.equal(shotsFor(14),14);
++  assert.equal(shotsFor(18,9),9);
++  assert.equal(strokesOn(14,SI,13),1);
++  assert.equal(strokesOn(14,SI,14),0);
++  assert.deepEqual([points(5,4,1),points(6,4,1),points(5,4,0),points(6,4,0)],[2,1,1,0]);
+ });
+ test('strokes go to the lowest stroke index first',()=>{
+   assert.equal(strokesOn(20,SI,1),2);
+@@ -44,8 +46,8 @@ test('Stableford points from shots, par and strokes received',()=>{
+   assert.equal(points(12,4,2),0);
+   assert.equal(stableford({0:5,1:4},[4,4],SI,1).total,4);
+ });
+-test('a handicap is 0 to 54, or nothing',()=>{
+-  assert.equal(readHcp('12,4'),12.4);
++test('a handicap is a whole number from 0 to 54, or nothing',()=>{
++  assert.equal(readHcp('14.2'),14);
+   assert.equal(readHcp('0'),0);
+   assert.equal(readHcp('-'),null);
+   assert.equal(readHcp('55'),null);
+@@ -53,7 +55,10 @@ test('a handicap is 0 to 54, or nothing',()=>{
+ test('every course with pars has a card with each stroke index once',()=>{
+   for(const name of Object.keys(PARS))assert.deepEqual([...CARDS[name].si].sort((a,b)=>a-b),SI,name);
+ });
+-test('typed course details win over the list',()=>{
+-  assert.equal(courseCard({name:'Kloof Country Club'}).tee,'White');
+-  assert.deepEqual(courseCard({name:'Kloof Country Club',card:{si:SI,tees:{White:[71,120]}}}).rating,[71,120]);
++test('a typed stroke index wins over the list',()=>{
++  assert.deepEqual(courseCard({name:'Kloof Country Club',card:{si:SI}}).si,SI);
 +});
-+test('strokes go to the lowest stroke index first',()=>{
-+  assert.equal(strokesOn(20,SI,1),2);
-+  assert.equal(strokesOn(20,SI,2),1);
-+  assert.equal(strokesOn(5,SI,5),0);
-+  assert.equal(strokesOn(-1,SI,17),-1);
-+  assert.equal(strokesOn(-1,SI,0),0);
-+});
-+test('Stableford points from shots, par and strokes received',()=>{
-+  assert.deepEqual([6,5,4,3,2].map(v=>points(v,4,0)),[0,1,2,3,4]);
-+  assert.equal(points(5,4,1),2);
-+  assert.equal(points(12,4,2),0);
-+  assert.equal(stableford({0:5,1:4},[4,4],SI,1).total,4);
-+});
-+test('a handicap is 0 to 54, or nothing',()=>{
-+  assert.equal(readHcp('12,4'),12.4);
-+  assert.equal(readHcp('0'),0);
-+  assert.equal(readHcp('-'),null);
-+  assert.equal(readHcp('55'),null);
-+});
-+test('every course with pars has a card with each stroke index once',()=>{
-+  for(const name of Object.keys(PARS))assert.deepEqual([...CARDS[name].si].sort((a,b)=>a-b),SI,name);
-+});
-+test('typed course details win over the list',()=>{
-+  assert.equal(courseCard({name:'Kloof Country Club'}).tee,'White');
-+  assert.deepEqual(courseCard({name:'Kloof Country Club',card:{si:SI,tees:{White:[71,120]}}}).rating,[71,120]);
-+});
++test('Camelot plays the same nine pars twice',()=>{
++  const p=PARS['Camelot Country Club'];
++  assert.equal(p.slice(9),p.slice(0,9));
+ });

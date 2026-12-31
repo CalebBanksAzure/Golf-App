@@ -58,7 +58,7 @@ export function finish(){
   const gaps=missing();
   if(!confirm(gaps?`No score yet for:\n${gaps}\nSave this round anyway?`:'Save this round and start a new one?'))return;
   const typed=S.scores;
-  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine()});
+  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine(),hcp:S.hcp});
   const round=S.rounds.at(-1);
   if(inGame())round.others=cards();
   finishLive(round,typed);

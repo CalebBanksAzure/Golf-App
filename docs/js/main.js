@@ -6,6 +6,7 @@ import {startCompass} from './compass.js';
 import {loadCourses} from './coursedata.js';
 import {sync,join,showCode,leave,keep} from './live.js';
 import {paintGroup} from './views/group.js';
+import {setMode,saveCard,changed as resultChanged} from './views/done.js';
 import {scan,stopCamera} from './scan.js';
 import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
 
@@ -13,7 +14,11 @@ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste
 document.addEventListener('touchstart',()=>{},{passive:true});
 const app=$('#app');
 // Redraw only where the live game shows, so typing and map screens are left alone
-function redraw(changed){if(changed||(['game','done','card'].includes(ui.view)&&!ui.scanning))render();}
+function redraw(changed){
+  // A half-typed handicap or course card is not wiped by another player's score
+  if(!changed&&ui.view==='done'&&document.activeElement?.matches('input,select'))return;
+  if(changed||(['game','done','card'].includes(ui.view)&&!ui.scanning))render();
+}
 const failed=e=>alert(e?.message?.startsWith('That QR')?e.message:'Could not connect. Check your signal and try again.');
 async function startScan(){
   ui.scanning=true;render();
@@ -42,7 +47,7 @@ app.addEventListener('click',e=>{
   const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e],[data-w]'); if(!t||gps.marking)return;
   const d=t.dataset;
   if(d.i)ui.held=+d.i;
-  if(d.v){stopCamera();ui.scanning=false;ui.view=d.v;
+  if(d.v){stopCamera();ui.scanning=false;ui.view=d.v;ui.cardOpen=false;
     // Play goes back to the round in progress, or starts a new one
     if(d.v==='play'&&!(S.play.length&&S.courses[S.c])){ui.pick=null;ui.view='match';}ui.held=null;render();}
   else if(d.e){ui.draft[d.e]=Math.max(1,ui.draft[d.e]+ +d.d);t.parentElement.querySelector('b').textContent=ui.draft[d.e];}
@@ -57,11 +62,13 @@ app.addEventListener('click',e=>{
     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
     saveRound:()=>{Object.assign(S.rounds[ui.held],{scores:ui.draft,locked:true});ui.held=null;ui.view='stats';save();render();},
     deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
+    mode:()=>setMode(t),saveCard,cardToggle:()=>{ui.cardOpen=!t.parentElement.open;},
     endGame,scan:startScan,stopScan:()=>{stopCamera();ui.scanning=false;render();},
     showCode:async()=>{try{await showCode();}catch(e){failed(e);}render();},
     leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;keep();save();leave();render();},
     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
 });
+app.addEventListener('change',e=>{if(ui.view==='done')resultChanged(e.target);});
 app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
 
 watchTees(go);

@@ -9,6 +9,7 @@ Run: `npm.cmd start` (or F5 in VS Code). Test: `npm.cmd test`.
 | docs/js/gps.js | Location, marking points, hole detection |
 | docs/js/state.js | Data saved on the phone |
 | docs/js/actions.js | What the buttons do |
+| docs/js/cards.js | Course ratings and stroke indexes for Stableford |
 | docs/js/views/ | Play, scorecard and setup screens |
 | tests/ | Checks for the maths |
 

@@ -10,7 +10,7 @@ async function call(path,method='GET',body){
   if(!r.ok)throw new Error(r.status);
   return r.json();
 }
-// Only the first name leaves the phone
+// Only the first name and handicap leave the phone
 const myName=()=>S.name.trim().split(/\s+/)[0];
 const pack=scores=>Object.fromEntries(Object.entries(scores).map(([h,v])=>['h'+h,v]));
 const unpack=scores=>Object.fromEntries(Object.entries(scores||{}).map(([k,v])=>[+k.slice(1),Number(v)]));
@@ -23,7 +23,7 @@ export const players=()=>Object.entries(S.live?.players||{}).filter(([,p])=>!p.l
 export const others=()=>players().filter(p=>p.id!==S.live.id);
 export const liveDot=()=>!!S.live&&!(S.live.finished&&others().every(p=>p.done));
 const read=list=>Object.fromEntries(Object.entries(list||{}).map(([id,p])=>[id,{...p,scores:unpack(p.scores),gave:Object.fromEntries(Object.entries(p.gave||{}).map(([to,s])=>[to,unpack(s)]))}]));
-export const cards=()=>others().map(p=>({name:p.name,scores:card(p.id)}));
+export const cards=()=>others().map(p=>({name:p.name,scores:card(p.id),hcp:p.hcp??'-'}));
 
 // A match this phone is still playing, and whether there is anyone else to score for
 export const inGame=()=>S.live?.state==='live'&&!S.live.finished;
@@ -111,7 +111,7 @@ export async function sync(redraw){
     if(l.match){
       if(l.role==='host'&&!l.matchSent){await call(`${l.code}/match`,'PUT',l.match);l.matchSent=true;save();}
       const gave=Object.fromEntries(Object.entries(l.entries||{}).map(([id,s])=>[id,pack(s)]));
-      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished}, text=JSON.stringify(me);
+      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished,hcp:S.hcp}, text=JSON.stringify(me);
       if(text!==l.sent){await call(`${l.code}/players/${l.id}`,'PATCH',me);l.sent=text;save();}
     }
     const game=await call(l.code);

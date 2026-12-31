@@ -411,3 +411,19 @@ body *{font-family:var(--display)}
 /* End of round: winner and score against par */
 .winner{margin:4px 0;text-align:center;font:400 28px/1.25 var(--display);color:var(--green)}
 .grand strong small{font-size:24px;color:var(--ink)}
+
+/* End of round: Medal or Stableford switch, top right */
+.mode{position:relative;display:grid;grid-template-columns:1fr 1fr;width:210px;margin-left:auto;padding:3px;border:1px solid var(--line);border-radius:999px;background:#1a1c20}
+.mode::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);border-radius:999px;background:var(--gold);transition:transform .22s ease}
+.mode[data-on=stableford]::before{transform:translateX(100%)}
+.mode button{position:relative;min-height:38px;padding:0 4px;border:0;border-radius:999px;background:none;box-shadow:none;font-size:13.5px;color:var(--soft)}
+.mode button[aria-pressed=true]{color:#17130a}
+@media (prefers-reduced-motion:reduce){.mode::before{transition:none}}
+/* Stableford: points and shots received on each hole, and the course card */
+.holes em{display:block;font-style:normal;font-size:15px;color:var(--green)}
+.holes i{display:block;height:10px;line-height:10px;font-style:normal;font-size:16px;color:var(--ink)}
+.grand>span:last-child{display:block}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.si{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 12px}
+.si .field{gap:2px;font-size:12px;text-align:center}
+.si .field input{padding:4px 0;font-size:18px}

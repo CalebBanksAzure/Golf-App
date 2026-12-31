@@ -11,7 +11,7 @@ import {statsView,coursesView,profileView,addView,editView} from './views/pages.
 
 import {gameView} from './views/game.js';
 import {clubView} from './views/club.js';
-import {doneView} from './views/done.js';
+import {doneView,modeSwitch} from './views/done.js';
 
 const views={game:gameView,club:clubView,done:doneView,play:playView,card:cardView,setup:setupView,home:homeView,stats:statsView,courses:coursesView,profile:profileView,add:addView,edit:editView};
 const back='<header class="topbar"><button class="back" data-v="home">‹ Back</button></header>';
@@ -28,6 +28,8 @@ export function render(){
   if(ui.view==='match'){paint(back,matchView(),nav());return;}
   if(['play','card','setup'].includes(ui.view)&&!course())ui.view='home';
   applyMap(course());
-  const top=ui.view==='play'?back.replace('</header>',`<button class="back end" data-a="endGame">End game</button></header>`):back;
+  // Extra controls that sit beside Back
+  const extra=ui.view==='play'?'<button class="back end" data-a="endGame">End game</button>':ui.view==='done'?modeSwitch():'';
+  const top=back.replace('</header>',`${extra}</header>`);
   paint(ui.view==='home'?'':top,views[ui.view](),nav()); live();
 }
