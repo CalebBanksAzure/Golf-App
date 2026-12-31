@@ -36,3 +36,27 @@ export function world(p){
   return {x:(p.lon+180)/360*256,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256};
 }
 export const fromWorld=({x,y})=>({lat:Math.atan(Math.sinh(Math.PI*(1-2*y/256)))*180/Math.PI,lon:x/256*360-180});
+
+// Compass direction from one place to another: 0 is north, 90 is east
+export function bearing(a,b){
+  const r=Math.PI/180, d=(b.lon-a.lon)*r;
+  const y=Math.sin(d)*Math.cos(b.lat*r);
+  const x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos(d);
+  return (Math.atan2(y,x)/r+360)%360;
+}
+// Where the top of the phone is aimed, from its tilt sensors. Also holds when the phone is held upright
+export function heading(alpha,beta,gamma){
+  const r=Math.PI/180, a=alpha*r, b=beta*r, g=gamma*r;
+  // The top edge plus the back camera, so one of the two always points across the ground
+  const east=-Math.cos(b)*Math.sin(a)-Math.cos(a)*Math.sin(g)-Math.cos(g)*Math.sin(a)*Math.sin(b);
+  const north=Math.cos(a)*Math.cos(b)-Math.sin(a)*Math.sin(g)+Math.cos(a)*Math.cos(g)*Math.sin(b);
+  return (Math.atan2(east,north)/r+360)%360;
+}
+// The shortest turn from one direction to another, from -180 (left) to 180 (right)
+export const turnTo=(from,to)=>(((to-from)%360)+540)%360-180;
+// Degrees from true north to magnetic north (negative is west). A curve fitted over South Africa
+// to the World Magnetic Model 2025 for mid 2027. Places outside use the value at the nearest edge
+export function declination(p){
+  const x=(Math.min(33,Math.max(16,p.lon))-25)/10, y=(Math.min(-22,Math.max(-35,p.lat))+29)/10;
+  return -24.046-4.321*x+14.632*y-.237*x*x+2.037*x*y+2.113*y*y+.388*x**3-1.043*x*x*y+.06*x*y*y-2.197*y**3;
+}

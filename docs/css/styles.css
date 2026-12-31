@@ -381,3 +381,10 @@ body *{font-family:var(--display)}
 
 /* Handicap and performance numbers: the plain font, so they read clearly */
 .panel>strong,.ball strong{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-weight:700;font-synthesis-weight:auto}
+
+/* Arrow to the next tee, shown while walking to it */
+.map .tee-arrow{position:absolute;top:8px;left:8px;z-index:1;display:flex;flex-direction:column;align-items:center;gap:4px;width:112px;padding:10px 6px 8px;border:2px solid var(--green);border-radius:18px;background:rgba(14,15,17,.85);box-shadow:0 4px 14px rgba(0,0,0,.45);color:var(--ink);font-size:13px;font-weight:700;line-height:1.2}
+.tee-arrow svg{width:72px;height:72px;fill:var(--green);stroke:#000;stroke-width:2;stroke-linejoin:round}
+.tee-arrow.ahead{border-color:#fff;background:#1e8a2e}
+.tee-arrow.ahead svg{fill:#fff}
+.tee-arrow.waiting svg{opacity:.3}

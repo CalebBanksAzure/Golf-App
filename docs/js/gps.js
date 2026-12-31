@@ -1,4 +1,5 @@
 import {metres,smooth,average} from './geo.js';
+import {aimArrow} from './compass.js';
 import {$,S,ui,hole,course,save,setPoint,walking} from './state.js';
 import {drawMap} from './map.js';
 import {shapes} from './coursedata.js';
@@ -47,6 +48,7 @@ export function live(){
   g.className='gps'+(!marking&&!err&&fix&&age<20&&fix.acc<=10?' ok':'');
   const w=walking(), here=fix&&age<20?fix:null;
   if($('#map'))drawMap($('#map'),w||hole(),here,w?both(shapes(course().name,w.prev),shapes(course().name,S.hole)):shapes(course().name,S.hole));
+  if(w)aimArrow(here,w.middle);
   if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
   if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
 }

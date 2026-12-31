@@ -5,6 +5,7 @@ export function playView(){
   const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
   return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
       ${w?'<div class="yards"><div class="main">Next tee<b id="mid">–</b>metres</div></div>':'<div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>'}
+      ${w?'<button id="arrow" class="tee-arrow waiting" data-a="compass"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 23H31V46H17V23H4Z"/></svg><span role="status">Tap for compass</span></button>':''}
       <div id="gps" class="gps" role="status"></div>
       ${w?'':'<button class="link" data-a="report">Distance looks wrong</button>'}</section>
     <section class="dock glass">
