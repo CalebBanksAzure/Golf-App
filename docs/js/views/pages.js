@@ -1,3 +1,4 @@
+import {VERSION} from '../version.js';
 import {S,ui,roundStats} from '../state.js';
 import {esc} from './shared.js';
 
@@ -29,7 +30,8 @@ export const profileView=()=>`<h2>Profile</h2><section class="form glass stack">
   <label class="field"><span>HNA membership number</span><input id="hna" value="${esc(S.hna||'')}" maxlength="20" inputmode="numeric"></label>
   <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
   <button class="go" data-a="saveName">Save profile</button></section>
-  <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
+  <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>
+  <p class="version">Version ${VERSION}</p>`;
 export const addView=()=>`<h2>Add a course</h2><section class="form glass stack"><label class="field"><span>Name</span><input id="name" autocomplete="off"></label>
   <label class="field"><span>Holes on this course</span><input id="count" type="number" inputmode="numeric" min="1" max="36" value="18"></label></section>
   <button class="go primary" data-a="addCourse">Save course</button>`;

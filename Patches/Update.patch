@@ -1,408 +1,63 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 2e975d0..eefbe50 100644
+index eefbe50..7996d48 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -388,3 +388,11 @@ body *{font-family:var(--display)}
- .tee-arrow.ahead{border-color:#fff;background:#1e8a2e}
- .tee-arrow.ahead svg{fill:#fff}
- .tee-arrow.waiting svg{opacity:.3}
+@@ -396,3 +396,6 @@ body *{font-family:var(--display)}
+ #group button b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+ #group button[aria-pressed=true]{border-color:#f0d996;background:var(--gold);color:#17130a;text-shadow:none}
+ #group p{margin:4px 0 0;text-align:center;font-size:13px;color:var(--soft)}
 +
-+/* Group games: one box per player, the picked one in gold */
-+#group .boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
-+#group button{min-height:52px;padding:4px 2px;border-radius:14px;line-height:1.15}
-+#group button span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}
-+#group button b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-+#group button[aria-pressed=true]{border-color:#f0d996;background:var(--gold);color:#17130a;text-shadow:none}
-+#group p{margin:4px 0 0;text-align:center;font-size:13px;color:var(--soft)}
-diff --git a/docs/js/actions.js b/docs/js/actions.js
-index c297be3..471303a 100644
---- a/docs/js/actions.js
-+++ b/docs/js/actions.js
-@@ -2,7 +2,7 @@ import {S,ui,course,hole,save,holeRange,setPoint,applyPars,$} from './state.js';
- import {parseCoords} from './geo.js';
- import {gps,dist} from './gps.js';
- import {render} from './render.js';
--import {shareMatch,finishLive,leave} from './live.js';
-+import {shareMatch,finishLive,leave,inGame,grouped,enter,mine,cards,card,players} from './live.js';
- 
- export function paste(k){
-   const t=prompt('Paste the coordinates from Google Maps, e.g. -29.812345, 31.012345'); if(!t)return;
-@@ -11,7 +11,7 @@ export function paste(k){
- }
- 
- 
--export function go(i){S.hole=i;S.toTee=false;save();render();}
-+export function go(i){S.hole=i;ui.who=null;S.toTee=false;save();render();}
- // Previous or next hole. Setup covers the whole course, Play only the match holes
- export function step(d){
-   const list=ui.view==='setup'?holeRange(1,course().count||course().holes.length,course().count||course().holes.length):S.play;
-@@ -31,20 +31,39 @@ export function startMatch(){
-   applyPars(course());
-   S.play=holeRange(from,to,count);S.hole=S.play[0];S.scores={};S.toTee=false;ui.view='play';shareMatch(course());save();render();
- }
--export function score(d){const v=(S.scores[S.hole]??hole().par)+d;S.scores[S.hole]=Math.max(1,v);save();render();}
--export function next(){S.scores[S.hole]??=hole().par;if(S.hole===S.play.at(-1)){ui.view='card';save();render();return;}
-+export function score(d){
-+  if(grouped())enter(d,hole().par);
-+  else S.scores[S.hole]=Math.max(1,(mine()[S.hole]??hole().par)+d);
-+  save();render();
-+}
-+export function next(){
-+  // In a group game a hole stays blank until someone enters it, so par is never filled in as my own word
-+  if(!grouped())S.scores[S.hole]??=mine()[S.hole]??hole().par;
-+  if(S.hole===S.play.at(-1)){ui.view='card';save();render();return;}
-   step(1);
-   if(hole().tee){S.toTee=true;save();render();}
- }
- export function arrived(){S.toTee=false;save();render();}
- // Drops the unfinished card. Nothing is added to past rounds
- export function endGame(){if(S.live&&!S.live.finished)leave();S.scores={};S.play=[];S.hole=0;S.toTee=false;ui.view='home';save();render();}
-+// Lists who is still missing which holes in a group game
-+function missing(){
-+  if(!grouped())return '';
-+  return players().map(p=>{
-+    const have=card(p.id), gaps=S.play.filter(h=>have[h]==null).map(h=>h+1);
-+    return gaps.length?`${p.id===S.live.id?'You':p.name}: hole ${gaps.join(', ')}\n`:'';
-+  }).join('');
-+}
- export function finish(){
--  if(!confirm('Save this round and start a new one?'))return;
--  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:S.scores});
--  finishLive(S.rounds.at(-1));
-+  const gaps=missing();
-+  if(!confirm(gaps?`No score yet for:\n${gaps}\nSave this round anyway?`:'Save this round and start a new one?'))return;
-+  const typed=S.scores;
-+  S.rounds.push({date:new Date().toISOString(),course:course().name,scores:mine()});
-+  const round=S.rounds.at(-1);
-+  if(inGame())round.others=cards();
-+  finishLive(round,typed);
-   // A card with no scores has nothing to show
--  ui.held=S.rounds.length-1; ui.view=Object.keys(S.scores).length?'done':'home';
-+  ui.held=S.rounds.length-1; ui.view=Object.keys(round.scores).length?'done':'home';
-   S.scores={};S.play=[];S.hole=0;S.toTee=false;save();render();
- }
- export function report(){
-diff --git a/docs/js/gps.js b/docs/js/gps.js
-index 3338361..87bd0d9 100644
---- a/docs/js/gps.js
-+++ b/docs/js/gps.js
-@@ -3,6 +3,8 @@ import {aimArrow} from './compass.js';
- import {$,S,ui,hole,course,save,setPoint,walking} from './state.js';
- import {drawMap} from './map.js';
- import {shapes} from './coursedata.js';
-+import {mine} from './live.js';
-+import {paintGroup} from './views/group.js';
- 
- export const gps={fix:null,marking:null,err:''};
- let watch=null;
-@@ -41,6 +43,7 @@ function both(a,b){
-   return d;
- }
- export function live(){
-+  paintGroup();
-   const g=$('#gps'); if(!g)return;
-   const {fix,marking,err}=gps;
-   const age=fix?Math.round((Date.now()-fix.t)/1000):0;
-@@ -67,8 +70,8 @@ export function mark(k,done){
- export function watchTees(go){
-   setInterval(()=>{
-     const f=gps.fix;
--    if(ui.view!=='play'||S.toTee||!f||f.acc>15||!course()||S.scores[S.hole]!=null)return;
--    const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&S.scores[i]==null&&metres(f,h.tee)<25);
-+    if(ui.view!=='play'||S.toTee||!f||f.acc>15||!course()||mine()[S.hole]!=null)return;
-+    const i=course().holes.findIndex((h,i)=>S.play.includes(i)&&h.tee&&mine()[i]==null&&metres(f,h.tee)<25);
-     if(i>=0&&i!==S.hole&&!(hole().tee&&metres(f,hole().tee)<25))go(i);
-   },5000);
- }
-diff --git a/docs/js/live.js b/docs/js/live.js
-index 3f90fbe..e6cce1d 100644
---- a/docs/js/live.js
-+++ b/docs/js/live.js
-@@ -1,6 +1,7 @@
- // Live game: up to four phones share one match through Firebase. The state is saved on the phone and resent until it arrives
- import {S,ui,save,applyPars} from './state.js';
- import {LIVE_DB} from './config.js';
-+import {counted} from './scores.js';
- 
- export const ready=()=>!!LIVE_DB;
- const url=path=>`${LIVE_DB.replace(/\/$/,'')}/games/${path}.json`;
-@@ -21,8 +22,34 @@ const newCode=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toStr
- export const players=()=>Object.entries(S.live?.players||{}).filter(([,p])=>!p.left).sort((a,b)=>a[1].n-b[1].n).map(([id,p])=>({id,...p}));
- export const others=()=>players().filter(p=>p.id!==S.live.id);
- export const liveDot=()=>!!S.live&&!(S.live.finished&&others().every(p=>p.done));
--const read=list=>Object.fromEntries(Object.entries(list||{}).map(([id,p])=>[id,{...p,scores:unpack(p.scores)}]));
--const cards=()=>others().map(p=>({name:p.name,scores:p.scores||{}}));
-+const read=list=>Object.fromEntries(Object.entries(list||{}).map(([id,p])=>[id,{...p,scores:unpack(p.scores),gave:Object.fromEntries(Object.entries(p.gave||{}).map(([to,s])=>[to,unpack(s)]))}]));
-+export const cards=()=>others().map(p=>({name:p.name,scores:card(p.id)}));
-+
-+// A match this phone is still playing, and whether there is anyone else to score for
-+export const inGame=()=>S.live?.state==='live'&&!S.live.finished;
-+export const grouped=()=>inGame()&&players().length>1;
-+// My own entries. They are kept on the live game after my card is saved
-+const own=()=>S.live.finished?S.live.mine:S.scores;
-+// What this phone has entered for a player
-+export const entry=id=>id===S.live.id?own():S.live.entries?.[id]||{};
-+// The scores that count for a player
-+export function card(id){
-+  const l=S.live, from=Object.entries(l.players).filter(([g])=>g!==l.id&&g!==id).map(([,p])=>p.gave?.[id]);
-+  if(id===l.id)return counted(own(),from);
-+  return counted(l.players[id]?.scores,[l.entries?.[id],...from]);
-+}
-+export const mine=()=>inGame()?card(S.live.id):S.scores;
-+// The player picked for the score buttons
-+export const who=()=>players().some(p=>p.id===ui.who)?ui.who:S.live.id;
-+export function enter(d,par){
-+  const l=S.live, id=who(), h=S.hole, list=id===l.id?S.scores:((l.entries??={})[id]??={});
-+  const from=list[h]??card(id)[h];
-+  // The first tap on a blank box puts in par. Going below 1 clears it again
-+  const v=from==null?par:from+d;
-+  if(v<1)delete list[h];else list[h]=v;
-+}
-+// Leaving part way: what others entered for me stays on my card
-+export function keep(){if(inGame())S.scores=card(S.live.id);}
- const busy=()=>Object.keys(S.scores).length&&!confirm('This clears the unfinished card. Continue?');
- 
- // A phone that shows its QR code joins the lobby of the phone that scans it
-@@ -53,9 +80,9 @@ export function shareMatch(c){
-   S.live.state='live';S.live.date=null;save();
- }
- // My card is saved: keep following the others until the game is closed
--export function finishLive(round){
--  if(S.live?.state!=='live'||S.live.finished)return;
--  Object.assign(S.live,{finished:true,mine:round.scores,date:round.date});
-+export function finishLive(round,typed){
-+  if(!inGame())return;
-+  Object.assign(S.live,{finished:true,mine:typed,date:round.date});
-   round.others=cards();
- }
- export function leave(){
-@@ -74,7 +101,7 @@ function begin(m){
-   while(c.holes.length<m.count)c.holes.push({par:4});
-   c.count=m.count;applyPars(c);m.pars.forEach((p,n)=>c.holes[n].par=p);
-   Object.assign(S,{c:i,play:m.play,hole:m.play[0],scores:{},toTee:false});
--  S.live.match=m;S.live.state='live';ui.view='play';
-+  S.live.match=m;S.live.state='live';S.live.entries={};ui.who=null;ui.view='play';
- }
- let running=false;
- export async function sync(redraw){
-@@ -83,13 +110,14 @@ export async function sync(redraw){
-   try{
-     if(l.match){
-       if(l.role==='host'&&!l.matchSent){await call(`${l.code}/match`,'PUT',l.match);l.matchSent=true;save();}
--      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),done:!!l.finished}, text=JSON.stringify(me);
-+      const gave=Object.fromEntries(Object.entries(l.entries||{}).map(([id,s])=>[id,pack(s)]));
-+      const me={name:myName(),scores:pack(l.finished?l.mine:S.scores),gave,done:!!l.finished}, text=JSON.stringify(me);
-       if(text!==l.sent){await call(`${l.code}/players/${l.id}`,'PATCH',me);l.sent=text;save();}
-     }
-     const game=await call(l.code);
-     if(S.live!==l)return;
-     const before=JSON.stringify([l.state,l.players]);
--    if(!game||(game.ended&&!l.finished)){S.live=null;save();redraw(true);alert('The live game was ended. Your own scores are still on your card.');return;}
-+    if(!game||(game.ended&&!l.finished)){keep();S.live=null;save();redraw(true);alert('The live game was ended. Your own scores are still on your card.');return;}
-     if(l.state==='qr'){
-       if(!game.host?.lobby)return;
-       // Scanned: move from my own QR code to the leader's lobby
-@@ -99,7 +127,7 @@ export async function sync(redraw){
-     let started=false;
-     if(l.role==='guest'&&game.match&&!l.match){begin(game.match);started=true;}
-     const round=l.date&&S.rounds.find(r=>r.date===l.date);
--    if(round)round.others=cards();
-+    if(round&&!round.locked){round.scores=card(l.id);round.others=cards();}
-     const over=l.finished&&others().every(p=>p.done);
-     if(over)S.live=null;
-     if(over||started||JSON.stringify([l.state,l.players])!==before){save();redraw(started);}
-diff --git a/docs/js/main.js b/docs/js/main.js
-index 8a638d6..c6cbabc 100644
---- a/docs/js/main.js
-+++ b/docs/js/main.js
-@@ -4,7 +4,8 @@ import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
- import {render} from './render.js';
- import {startCompass} from './compass.js';
- import {loadCourses} from './coursedata.js';
--import {sync,join,showCode,leave} from './live.js';
-+import {sync,join,showCode,leave,keep} from './live.js';
-+import {paintGroup} from './views/group.js';
- import {scan,stopCamera} from './scan.js';
- import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
- 
-@@ -12,7 +13,7 @@ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste
- document.addEventListener('touchstart',()=>{},{passive:true});
- const app=$('#app');
- // Redraw only where the live game shows, so typing and map screens are left alone
--function redraw(changed){if(changed||(['game','done'].includes(ui.view)&&!ui.scanning))render();}
-+function redraw(changed){if(changed||(['game','done','card'].includes(ui.view)&&!ui.scanning))render();}
- const failed=e=>alert(e?.message?.startsWith('That QR')?e.message:'Could not connect. Check your signal and try again.');
- async function startScan(){
-   ui.scanning=true;render();
-@@ -38,13 +39,14 @@ document.addEventListener('click',()=>{if(!lock||lock.released)awake();});
- setInterval(()=>{if(atTee()){navigator.vibrate?.(30);arrived();}else live();},1000);
- 
- app.addEventListener('click',e=>{
--  const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e]'); if(!t||gps.marking)return;
-+  const t=e.target.closest('[data-a],[data-v],[data-m],[data-p],[data-h],[data-c],[data-o],[data-f],[data-e],[data-w]'); if(!t||gps.marking)return;
-   const d=t.dataset;
-   if(d.i)ui.held=+d.i;
-   if(d.v){stopCamera();ui.scanning=false;ui.view=d.v;
-     // Play goes back to the round in progress, or starts a new one
-     if(d.v==='play'&&!(S.play.length&&S.courses[S.c])){ui.pick=null;ui.view='match';}ui.held=null;render();}
-   else if(d.e){ui.draft[d.e]=Math.max(1,ui.draft[d.e]+ +d.d);t.parentElement.querySelector('b').textContent=ui.draft[d.e];}
-+  else if(d.w){ui.who=d.w;paintGroup();}
-   else if(d.m)mark(d.m,render); else if(d.p)paste(d.p);
-   else if(d.c){ui.pick=S.courses[d.c]?.name;ui.view=ui.pick?'match':'add';render();}
-   else if(d.f)favourite(t);
-@@ -53,11 +55,11 @@ app.addEventListener('click',e=>{
-   else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,finish,report,backup,restore,
-     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
-     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
--    saveRound:()=>{S.rounds[ui.held].scores=ui.draft;ui.held=null;ui.view='stats';save();render();},
-+    saveRound:()=>{Object.assign(S.rounds[ui.held],{scores:ui.draft,locked:true});ui.held=null;ui.view='stats';save();render();},
-     deleteRound:()=>{if(!confirm('Delete this round for good?')){ui.held=null;return;}S.rounds.splice(ui.held,1);ui.held=null;save();render();},
-     endGame,scan:startScan,stopScan:()=>{stopCamera();ui.scanning=false;render();},
-     showCode:async()=>{try{await showCode();}catch(e){failed(e);}render();},
--    leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;leave();render();},
-+    leaveGame:()=>{if(S.live?.state==='live'&&!S.live.finished&&!confirm(S.live.role==='host'?'End the live game for everyone?':'Leave this game?'))return;keep();save();leave();render();},
-     drop:()=>{const l=$('#favs');l.hidden=!l.hidden;t.setAttribute('aria-expanded',!l.hidden);},start:startMatch,cancel:()=>{ui.view='home';render();},resume:()=>{ui.view='play';render();},saveName,par:()=>{hole().par=hole().par%6+1;if(hole().par<3)hole().par=3;save();render();}})[d.a]();
- });
- app.addEventListener('input',e=>{if(e.target.id==='find')$('#results').innerHTML=results(e.target.value);});
-diff --git a/docs/js/scores.js b/docs/js/scores.js
++/* App version on the Profile page */
++.version{margin:10px 0 0;text-align:center;font-size:12px;color:var(--soft)}
+diff --git a/docs/js/version.js b/docs/js/version.js
 new file mode 100644
-index 0000000..f13cf48
+index 0000000..f36daf9
 --- /dev/null
-+++ b/docs/js/scores.js
-@@ -0,0 +1,7 @@
-+// The number that counts on each hole. Pure, so it can be tested in Node.
-+// A player's own entry always wins. Without one, the lowest number anyone else entered for them
-+export function counted(own,offers){
-+  const out={};
-+  for(const offer of offers)for(const [h,v] of Object.entries(offer||{}))out[h]=Math.min(v,out[h]??v);
-+  return {...out,...own};
-+}
-diff --git a/docs/js/views/card.js b/docs/js/views/card.js
-index 9f0a480..509384e 100644
---- a/docs/js/views/card.js
-+++ b/docs/js/views/card.js
-@@ -1,10 +1,12 @@
- import {S,course} from '../state.js';
++++ b/docs/js/version.js
+@@ -0,0 +1,2 @@
++// Shown under Restore a backup on the Profile page. Raise it with the cache name in sw.js
++export const VERSION=59;
+diff --git a/docs/js/views/pages.js b/docs/js/views/pages.js
+index ddb90e4..801ec00 100644
+--- a/docs/js/views/pages.js
++++ b/docs/js/views/pages.js
+@@ -1,3 +1,4 @@
++import {VERSION} from '../version.js';
+ import {S,ui,roundStats} from '../state.js';
  import {esc} from './shared.js';
-+import {grouped,mine,cards} from '../live.js';
-+import {sheet} from './game.js';
- export function cardView(){
--    const played=Object.entries(S.scores), tot=played.reduce((a,[,v])=>a+v,0), par=played.reduce((a,[i])=>a+course().holes[i].par,0);
-+    const scores=mine(), played=Object.entries(scores), tot=played.reduce((a,[,v])=>a+v,0), par=played.reduce((a,[i])=>a+course().holes[i].par,0);
-   // Handicap strokes are shared out by the number of holes played
-   const net=S.hcp!=='-'&&played.length?tot-Math.round(S.hcp*played.length/18):null;
-   return `<h2>${esc(course().name)}</h2>
--    <p class="total">${tot} <small>(${tot-par>0?'+':''}${tot-par})</small></p>${net===null?'':`<p class="label">Net ${net} with handicap ${esc(S.hcp)}</p>`}<section class="sheet glass"><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${S.scores[i]??''}</td></tr>`;}).join('')}</table></section>
-+    <p class="total">${tot} <small>(${tot-par>0?'+':''}${tot-par})</small></p>${net===null?'':`<p class="label">Net ${net} with handicap ${esc(S.hcp)}</p>`}${grouped()?sheet(S.play,course().holes.map(h=>h.par),[{name:S.name,scores},...cards()]):`<section class="sheet glass"><table><tr><th>Hole</th><th>Par</th><th>Score</th></tr>${S.play.map(i=>{const x=course().holes[i];return `<tr data-h="${i}"><td>${i+1}</td><td>${x.par}</td><td>${scores[i]??''}</td></tr>`;}).join('')}</table></section>`}
-     <button class="go primary" data-a="finish">Finish round</button>`;
- }
-diff --git a/docs/js/views/game.js b/docs/js/views/game.js
-index 7908d8f..ccfdda3 100644
---- a/docs/js/views/game.js
-+++ b/docs/js/views/game.js
-@@ -1,11 +1,11 @@
- import {S,ui} from '../state.js';
- import {esc} from './shared.js';
--import {ready,players,others,MAX} from '../live.js';
-+import {ready,players,others,cards as theirs,card as scoresOf,MAX} from '../live.js';
  
- const sum=o=>Object.values(o).reduce((a,v)=>a+v,0);
--function sheet(play,pars,cards){
-+export function sheet(play,pars,cards){
-   return `<section class="sheet glass"><table class="versus"><tr><th>Hole</th><th>Par</th>${cards.map(p=>`<th>${esc(p.name.split(' ')[0])}</th>`).join('')}</tr>
--    ${play.map(i=>`<tr><td>${i+1}</td><td>${pars[i]}</td>${cards.map(p=>`<td>${p.scores[i]??''}</td>`).join('')}</tr>`).join('')}
-+    ${play.map(i=>`<tr data-h="${i}"><td>${i+1}</td><td>${pars[i]}</td>${cards.map(p=>`<td>${p.scores[i]??''}</td>`).join('')}</tr>`).join('')}
-     <tr class="sum"><td>Total</td><td></td>${cards.map(p=>`<td>${sum(p.scores)}</td>`).join('')}</tr></table></section>`;
- }
- // Compare only holes that everyone has filled in. The first card is mine
-@@ -33,7 +33,7 @@ export function gameView(){
-   if(l.state==='waiting')return `<h2>Waiting for match to start</h2>${roster()}${button('leaveGame','Leave game')}`;
-   const n=players().length;
-   if(l.state==='joined')return `<h2>Lobby, ${n} of ${MAX}</h2>${roster()}<div class="pair">${n<MAX?button('scan','Scan another player'):''}${button('match','Start game',true)}</div>${button('leaveGame','Close lobby')}`;
--  const mine={name:S.name,scores:l.finished?l.mine:S.scores}, cards=[mine,...others().map(p=>({name:p.name,scores:p.scores||{}}))];
-+  const cards=[{name:S.name,scores:scoresOf(l.id)},...theirs()];
-   const done=others().filter(p=>p.done).map(p=>esc(p.name));
-   return `<h2>${esc(l.match.course)}</h2>${l.finished?`<p class="label">Your round is finished. The others are still playing.</p>${button('leaveGame','Close game',true)}`:''}<p class="lead">${lead(cards)}</p>${sheet(l.match.play,l.match.pars,cards)}
-     ${done.length?`<p class="label">Finished: ${done.join(', ')}</p>`:''}${l.finished?'':button('resume','Back to my hole',true)}`;
-diff --git a/docs/js/views/group.js b/docs/js/views/group.js
-new file mode 100644
-index 0000000..d9ba5bf
---- /dev/null
-+++ b/docs/js/views/group.js
-@@ -0,0 +1,24 @@
-+// Group games: a box for each player above the score buttons
-+import {S,$} from '../state.js';
-+import {esc} from './shared.js';
-+import {others,card,who,entry} from '../live.js';
-+
-+const first=name=>name.trim().split(/\s+/)[0];
-+function parts(){
-+  const me=S.live.id, sel=who(), h=S.hole;
-+  const list=[{id:me,name:'You'},...others().map(p=>({id:p.id,name:first(p.name),scores:p.scores}))];
-+  const chosen=list.find(p=>p.id===sel), typed=entry(sel)[h], counts=card(sel)[h];
-+  const boxes=list.map(p=>`<button data-w="${p.id}" aria-pressed="${p.id===sel}"><span>${esc(p.name)}</span><b>${card(p.id)[h]??'–'}</b></button>`).join('');
-+  // Says why the box shows a different number from the one just entered
-+  const note=typed!=null&&typed!==counts?(chosen.scores?.[h]!=null?`${esc(chosen.name)}’s own score counts: ${counts}`:`The lowest entry counts: ${counts}`):'';
-+  return {row:`<div class="boxes">${boxes}</div>${note?`<p role="status">${note}</p>`:''}`,number:String(typed??counts??'–'),label:sel===me?'strokes':`for ${chosen.name}`};
-+}
-+export const groupRow=()=>`<div id="group"></div>`;
-+// Filled in place, so other players' scores appear without redrawing the map
-+export function paintGroup(){
-+  const box=$('#group'); if(!box)return;
-+  const {row,number,label}=parts();
-+  if(box.dataset.row!==row){box.dataset.row=row;box.innerHTML=row;}
-+  $('.stepper .score').textContent=number;
-+  $('.stepper .unit').textContent=label;
-+}
-diff --git a/docs/js/views/play.js b/docs/js/views/play.js
-index 0f89248..5006d35 100644
---- a/docs/js/views/play.js
-+++ b/docs/js/views/play.js
-@@ -1,7 +1,9 @@
- import {PARS} from '../clubs.js';
- import {S,hole,course,walking} from '../state.js';
-+import {grouped,mine} from '../live.js';
-+import {groupRow} from './group.js';
- export function playView(){
--  const h=hole(), w=walking(), n=S.scores[S.hole]??h.par;
-+  const h=hole(), w=walking(), n=mine()[S.hole]??h.par;
-   const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
-   return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
-       ${w?'<div class="yards"><div class="main">Next tee<b id="mid">–</b>metres</div></div>':'<div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>'}
-@@ -10,6 +12,7 @@ export function playView(){
-       ${w?'':'<button class="link" data-a="report">Distance looks wrong</button>'}</section>
-     <section class="dock glass">
-       <div class="holebar"><button data-a="prev" aria-label="Previous hole">‹</button><div><h2>Hole ${S.hole+1}</h2><p class="unit">Par ${h.par}${unsure?' (not confirmed)':''}</p></div><button data-a="nxt" aria-label="Next hole">›</button></div>
-+      ${grouped()?groupRow():''}
-       <div class="stepper"><button data-a="minus" aria-label="One less">−</button><div><div class="score">${n}</div><p class="unit">strokes</p></div><button data-a="plus" aria-label="One more">+</button>
-         ${w?'<button class="primary" data-a="arrived">Switch to hole</button>':'<button class="primary" data-a="save">Save &amp; next</button>'}</div></section>`;
- }
+@@ -29,7 +30,8 @@ export const profileView=()=>`<h2>Profile</h2><section class="form glass stack">
+   <label class="field"><span>HNA membership number</span><input id="hna" value="${esc(S.hna||'')}" maxlength="20" inputmode="numeric"></label>
+   <label class="field"><span>Handicap (- for none)</span><input id="hcp" value="${esc(S.hcp)}" maxlength="4" autocomplete="off"></label>
+   <button class="go" data-a="saveName">Save profile</button></section>
+-  <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>`;
++  <button class="go" data-a="backup">Back up courses, scores and fault log (${S.log.length})</button><button class="go" data-a="restore">Restore a backup</button>
++  <p class="version">Version ${VERSION}</p>`;
+ export const addView=()=>`<h2>Add a course</h2><section class="form glass stack"><label class="field"><span>Name</span><input id="name" autocomplete="off"></label>
+   <label class="field"><span>Holes on this course</span><input id="count" type="number" inputmode="numeric" min="1" max="36" value="18"></label></section>
+   <button class="go primary" data-a="addCourse">Save course</button>`;
 diff --git a/docs/sw.js b/docs/sw.js
-index 9a3b0e9..e8e9005 100644
+index e8e9005..e354530 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v57',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
-+const C='golf-v58',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
+-const C='golf-v58',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
++const C='golf-v59',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
-diff --git a/tests/scores.test.mjs b/tests/scores.test.mjs
+diff --git a/tests/version.test.mjs b/tests/version.test.mjs
 new file mode 100644
-index 0000000..6b20149
+index 0000000..6777492
 --- /dev/null
-+++ b/tests/scores.test.mjs
-@@ -0,0 +1,13 @@
++++ b/tests/version.test.mjs
+@@ -0,0 +1,9 @@
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
-+import {counted} from '../docs/js/scores.js';
++import {readFileSync} from 'node:fs';
++import {VERSION} from '../docs/js/version.js';
 +
-+test('the player’s own score always wins',()=>{
-+  assert.deepEqual(counted({12:5},[{12:6},{12:4}]),{12:5});
-+});
-+test('without it, the lowest number from the others counts',()=>{
-+  assert.deepEqual(counted({},[{12:6},{12:5},undefined]),{12:5});
-+});
-+test('one scorer is enough, and blank holes stay blank',()=>{
-+  assert.deepEqual(counted(undefined,[{0:4,1:7}]),{0:4,1:7});
++test('the version on the Profile page matches the saved copy’s name',()=>{
++  const sw=readFileSync(new URL('../docs/sw.js',import.meta.url),'utf8');
++  assert.ok(sw.includes(`'golf-v${VERSION}'`),'Raise VERSION and the cache name together');
 +});
