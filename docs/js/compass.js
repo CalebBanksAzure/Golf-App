@@ -37,7 +37,7 @@ function show(){
   const turn=ready?turnTo(facing,target):0, ahead=ready&&Math.abs(turn)<=15;
   el.classList.toggle('waiting',!ready);
   el.classList.toggle('ahead',ahead);
-  el.querySelector('svg').style.transform=`rotate(${turn}deg)`;
+  el.style.setProperty('--turn',`${turn}deg`);
   const text=blocked?'Compass blocked':facing===null?'Tap for compass':target===null?'Waiting for GPS':ahead?'Straight ahead':Math.abs(turn)>=150?'Behind you':turn>0?'Turn right':'Turn left';
   const label=el.querySelector('span');
   if(label.textContent!==text)label.textContent=text;

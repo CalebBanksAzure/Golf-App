@@ -382,12 +382,20 @@ body *{font-family:var(--display)}
 /* Handicap and performance numbers: the plain font, so they read clearly */
 .panel>strong,.ball strong{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-weight:700;font-synthesis-weight:auto}
 
-/* Arrow to the next tee, shown while walking to it */
-.map .tee-arrow{position:absolute;top:8px;left:8px;z-index:1;display:flex;flex-direction:column;align-items:center;gap:4px;width:112px;padding:10px 6px 8px;border:2px solid var(--green);border-radius:18px;background:rgba(14,15,17,.85);box-shadow:0 4px 14px rgba(0,0,0,.45);color:var(--ink);font-size:13px;font-weight:700;line-height:1.2}
-.tee-arrow svg{width:72px;height:72px;fill:var(--green);stroke:#000;stroke-width:2;stroke-linejoin:round}
-.tee-arrow.ahead{border-color:#fff;background:#1e8a2e}
-.tee-arrow.ahead svg{fill:#fff}
-.tee-arrow.waiting svg{opacity:.3}
+/* Arrow to the next tee: a gold pointer lying on the ground, seen at an angle like a car's sat nav */
+.map .tee-arrow{position:absolute;top:2px;left:4px;z-index:1;display:flex;flex-direction:column;align-items:center;width:124px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:#fff}
+.tee-arrow i{display:grid;place-items:center;width:124px;height:104px;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,.25) 60%,transparent);filter:drop-shadow(0 3px 0 #5c4413) drop-shadow(0 7px 5px rgba(0,0,0,.55))}
+.tee-arrow svg{width:82px;height:92px;overflow:visible;transform:perspective(260px) rotateX(40deg) rotate(var(--turn,0deg))}
+.tee-arrow .lit{fill:#ffe9a6}
+.tee-arrow .shade{fill:#d4a53f}
+.tee-arrow .edge{fill:none;stroke:#fff8e0;stroke-width:1.5;stroke-linejoin:round}
+.tee-arrow span{padding:3px 12px;border-radius:999px;background:rgba(14,15,17,.85);font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap}
+.tee-arrow.ahead i{filter:drop-shadow(0 3px 0 #0f4d19) drop-shadow(0 7px 5px rgba(0,0,0,.55))}
+.tee-arrow.ahead .lit{fill:#8dff8a}
+.tee-arrow.ahead .shade{fill:#2fbf45}
+.tee-arrow.ahead .edge{stroke:#eaffea}
+.tee-arrow.ahead span{background:#1e8a2e}
+.tee-arrow.waiting i{opacity:.55}
 
 /* Group games: one box per player, the picked one in gold */
 #group .boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
