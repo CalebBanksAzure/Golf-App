@@ -10,6 +10,7 @@ Run: `npm.cmd start` (or F5 in VS Code). Test: `npm.cmd test`.
 | docs/js/state.js | Data saved on the phone |
 | docs/js/actions.js | What the buttons do |
 | docs/js/cards.js | Stroke indexes for Stableford |
+| docs/js/tracer.js | The ball line for the camera |
 | docs/js/views/ | Play, scorecard and setup screens |
 | tests/ | Checks for the maths |
 

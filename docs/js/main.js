@@ -8,6 +8,7 @@ import {sync,join,showCode,leave,keep} from './live.js';
 import {paintGroup} from './views/group.js';
 import {setMode,saveCard} from './views/done.js';
 import {scan,stopCamera} from './scan.js';
+import {openCamera} from './views/camera.js';
 import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
 
 // Lets iPhones show the pressed state the moment a finger lands
@@ -57,7 +58,7 @@ app.addEventListener('click',e=>{
   else if(d.f)favourite(t);
   else if(d.o){ui.pick=d.o;render();}
   else if(d.h){ui.view='play';go(+d.h);}
-  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,drive:()=>{ui.drive=ui.drive===driveKey()?null:driveKey();live();},finish,report,backup,restore,
+  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,camera:openCamera,drive:()=>{ui.drive=ui.drive===driveKey()?null:driveKey();live();},finish,report,backup,restore,
     match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
     editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
     saveRound:()=>{Object.assign(S.rounds[ui.held],{scores:ui.draft,locked:true});ui.held=null;ui.view='stats';save();render();},
