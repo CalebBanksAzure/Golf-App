@@ -407,3 +407,7 @@ body *{font-family:var(--display)}
 
 /* App version on the Profile page */
 .version{margin:10px 0 0;text-align:center;font-size:12px;color:var(--soft)}
+
+/* End of round: winner and score against par */
+.winner{margin:4px 0;text-align:center;font:400 28px/1.25 var(--display);color:var(--green)}
+.grand strong small{font-size:24px;color:var(--ink)}

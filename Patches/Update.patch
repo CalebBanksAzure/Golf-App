@@ -1,75 +1,115 @@
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index 7996d48..9fe2026 100644
+index 9fe2026..909539e 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -382,12 +382,20 @@ body *{font-family:var(--display)}
- /* Handicap and performance numbers: the plain font, so they read clearly */
- .panel>strong,.ball strong{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-weight:700;font-synthesis-weight:auto}
+@@ -407,3 +407,7 @@ body *{font-family:var(--display)}
  
--/* Arrow to the next tee, shown while walking to it */
--.map .tee-arrow{position:absolute;top:8px;left:8px;z-index:1;display:flex;flex-direction:column;align-items:center;gap:4px;width:112px;padding:10px 6px 8px;border:2px solid var(--green);border-radius:18px;background:rgba(14,15,17,.85);box-shadow:0 4px 14px rgba(0,0,0,.45);color:var(--ink);font-size:13px;font-weight:700;line-height:1.2}
--.tee-arrow svg{width:72px;height:72px;fill:var(--green);stroke:#000;stroke-width:2;stroke-linejoin:round}
--.tee-arrow.ahead{border-color:#fff;background:#1e8a2e}
--.tee-arrow.ahead svg{fill:#fff}
--.tee-arrow.waiting svg{opacity:.3}
-+/* Arrow to the next tee: a gold pointer lying on the ground, seen at an angle like a car's sat nav */
-+.map .tee-arrow{position:absolute;top:2px;left:4px;z-index:1;display:flex;flex-direction:column;align-items:center;width:124px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:#fff}
-+.tee-arrow i{display:grid;place-items:center;width:124px;height:104px;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,.25) 60%,transparent);filter:drop-shadow(0 3px 0 #5c4413) drop-shadow(0 7px 5px rgba(0,0,0,.55))}
-+.tee-arrow svg{width:82px;height:92px;overflow:visible;transform:perspective(260px) rotateX(40deg) rotate(var(--turn,0deg))}
-+.tee-arrow .lit{fill:#ffe9a6}
-+.tee-arrow .shade{fill:#d4a53f}
-+.tee-arrow .edge{fill:none;stroke:#fff8e0;stroke-width:1.5;stroke-linejoin:round}
-+.tee-arrow span{padding:3px 12px;border-radius:999px;background:rgba(14,15,17,.85);font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap}
-+.tee-arrow.ahead i{filter:drop-shadow(0 3px 0 #0f4d19) drop-shadow(0 7px 5px rgba(0,0,0,.55))}
-+.tee-arrow.ahead .lit{fill:#8dff8a}
-+.tee-arrow.ahead .shade{fill:#2fbf45}
-+.tee-arrow.ahead .edge{stroke:#eaffea}
-+.tee-arrow.ahead span{background:#1e8a2e}
-+.tee-arrow.waiting i{opacity:.55}
- 
- /* Group games: one box per player, the picked one in gold */
- #group .boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
-diff --git a/docs/js/compass.js b/docs/js/compass.js
-index b64b8f6..55c75ab 100644
---- a/docs/js/compass.js
-+++ b/docs/js/compass.js
-@@ -37,7 +37,7 @@ function show(){
-   const turn=ready?turnTo(facing,target):0, ahead=ready&&Math.abs(turn)<=15;
-   el.classList.toggle('waiting',!ready);
-   el.classList.toggle('ahead',ahead);
--  el.querySelector('svg').style.transform=`rotate(${turn}deg)`;
-+  el.style.setProperty('--turn',`${turn}deg`);
-   const text=blocked?'Compass blocked':facing===null?'Tap for compass':target===null?'Waiting for GPS':ahead?'Straight ahead':Math.abs(turn)>=150?'Behind you':turn>0?'Turn right':'Turn left';
-   const label=el.querySelector('span');
-   if(label.textContent!==text)label.textContent=text;
+ /* App version on the Profile page */
+ .version{margin:10px 0 0;text-align:center;font-size:12px;color:var(--soft)}
++
++/* End of round: winner and score against par */
++.winner{margin:4px 0;text-align:center;font:400 28px/1.25 var(--display);color:var(--green)}
++.grand strong small{font-size:24px;color:var(--ink)}
+diff --git a/docs/js/scores.js b/docs/js/scores.js
+index f13cf48..d9bbb1e 100644
+--- a/docs/js/scores.js
++++ b/docs/js/scores.js
+@@ -5,3 +5,15 @@ export function counted(own,offers){
+   for(const offer of offers)for(const [h,v] of Object.entries(offer||{}))out[h]=Math.min(v,out[h]??v);
+   return {...out,...own};
+ }
++
++// Shots over or under the par of the holes actually scored
++export const toPar=(scores,pars)=>Object.entries(scores).reduce((a,[h,v])=>a+v-(pars[h]??4),0);
++export const parText=n=>n>0?`+${n}`:n<0?`${n}`:'Level';
++// Who had the fewest shots, compared only on holes that every player has a score for
++export function winner(cards){
++  const holes=Object.keys(cards[0].scores).filter(h=>cards.every(c=>c.scores[h]!=null));
++  if(cards.length<2||!holes.length)return null;
++  const totals=cards.map(c=>holes.reduce((a,h)=>a+c.scores[h],0)), best=Math.min(...totals);
++  const rest=totals.filter(t=>t>best);
++  return {first:cards.map((c,i)=>i).filter(i=>totals[i]===best),margin:rest.length?Math.min(...rest)-best:0,holes:holes.length};
++}
 diff --git a/docs/js/version.js b/docs/js/version.js
-index 169dc34..0f123ed 100644
+index 0f123ed..5b9861c 100644
 --- a/docs/js/version.js
 +++ b/docs/js/version.js
 @@ -1,2 +1,2 @@
  // Shown under Restore a backup on the Profile page. Raise it with the cache name in sw.js
--export const VERSION='0.5.9';
-+export const VERSION='0.6.0';
-diff --git a/docs/js/views/play.js b/docs/js/views/play.js
-index 5006d35..7d0aa7b 100644
---- a/docs/js/views/play.js
-+++ b/docs/js/views/play.js
-@@ -7,7 +7,7 @@ export function playView(){
-   const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
-   return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
-       ${w?'<div class="yards"><div class="main">Next tee<b id="mid">–</b>metres</div></div>':'<div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>'}
--      ${w?'<button id="arrow" class="tee-arrow waiting" data-a="compass"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 23H31V46H17V23H4Z"/></svg><span role="status">Tap for compass</span></button>':''}
-+      ${w?'<button id="arrow" class="tee-arrow waiting" data-a="compass"><i><svg viewBox="0 0 64 72" aria-hidden="true"><path class="lit" d="M32 1 10 69 32 53Z"/><path class="shade" d="M32 1 54 69 32 53Z"/><path class="edge" d="M32 1 54 69 32 53 10 69Z"/></svg></i><span role="status">Tap for compass</span></button>':''}
-       <div id="gps" class="gps" role="status"></div>
-       ${w?'':'<button class="link" data-a="report">Distance looks wrong</button>'}</section>
-     <section class="dock glass">
+-export const VERSION='0.6.0';
++export const VERSION='0.6.1';
+diff --git a/docs/js/views/done.js b/docs/js/views/done.js
+index 9c3663c..dce9082 100644
+--- a/docs/js/views/done.js
++++ b/docs/js/views/done.js
+@@ -1,16 +1,30 @@
+ import {S,ui} from '../state.js';
+ import {esc} from './shared.js';
++import {others} from '../live.js';
++import {toPar,parText,winner} from '../scores.js';
+ 
+ // One card per player: the shots for each hole, then the total, big enough to copy into another app
+-function card(name,scores){
++function card(name,scores,pars){
+   const holes=Object.entries(scores).sort((a,b)=>a[0]-b[0]);
+   return `<section class="card glass result"><h3>${esc(name)}</h3>
+     <div class="holes">${holes.map(([h,v])=>`<div><b>${v}</b><small>Hole ${+h+1}</small></div>`).join('')}</div>
+-    <p class="grand"><span>Total, ${holes.length} hole${holes.length===1?'':'s'}</span><strong>${holes.reduce((a,[,v])=>a+v,0)}</strong></p></section>`;
++    <p class="grand"><span>Total, ${holes.length} hole${holes.length===1?'':'s'}</span><strong>${holes.reduce((a,[,v])=>a+v,0)}${holes.length?` <small>${parText(toPar(scores,pars))}</small>`:''}</strong></p></section>`;
++}
++// The line at the top: who won, and by how much
++function headline(cards,r){
++  const w=winner(cards); if(!w)return '';
++  const names=w.first.map(i=>i?esc(cards[i].name):'You');
++  const text=names.length>1?`${names.slice(0,-1).join(', ')} and ${names.at(-1)} tied`:`${names[0]} won by ${w.margin}`;
++  const most=Math.max(...cards.map(c=>Object.keys(c.scores).length));
++  const notes=[w.holes<most?`Compared on the ${w.holes} hole${w.holes===1?'':'s'} everyone scored.`:'',
++    S.live?.date===r.date&&others().some(p=>!p.done)?'Others are still scoring, so this can change.':''].filter(Boolean).join(' ');
++  return `<section class="card glass"><p class="winner">${text}</p>${notes?`<p class="label">${notes}</p>`:''}</section>`;
+ }
+ export function doneView(){
+   const r=S.rounds[ui.held];
++  const holes=S.courses.find(c=>c.name===r.course)?.holes||[], pars=holes.map(h=>h.par);
++  const cards=[{name:S.name,scores:r.scores},...(r.others||(r.partner?[r.partner]:[]))];
+   return `<h2>${esc(r.course)}</h2><p class="label">Round saved, ${new Date(r.date).toLocaleDateString('en-GB')}</p>
+-  ${card(S.name,r.scores)}${(r.others||(r.partner?[r.partner]:[])).map(p=>card(p.name,p.scores)).join('')}
++  ${headline(cards,r)}${cards.map(p=>card(p.name,p.scores,pars)).join('')}
+   <button class="go primary" data-v="home">Done</button>`;
+ }
 diff --git a/docs/sw.js b/docs/sw.js
-index 082d001..ba75538 100644
+index ba75538..0b88198 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v0.5.9',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
-+const C='golf-v0.6.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
+-const C='golf-v0.6.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
++const C='golf-v0.6.1',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
+diff --git a/tests/scores.test.mjs b/tests/scores.test.mjs
+index 6b20149..afc6ab4 100644
+--- a/tests/scores.test.mjs
++++ b/tests/scores.test.mjs
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {counted} from '../docs/js/scores.js';
++import {counted,toPar,parText,winner} from '../docs/js/scores.js';
+ 
+ test('the player’s own score always wins',()=>{
+   assert.deepEqual(counted({12:5},[{12:6},{12:4}]),{12:5});
+@@ -11,3 +11,14 @@ test('without it, the lowest number from the others counts',()=>{
+ test('one scorer is enough, and blank holes stay blank',()=>{
+   assert.deepEqual(counted(undefined,[{0:4,1:7}]),{0:4,1:7});
+ });
++test('over and under par uses only the holes played',()=>{
++  const pars=[4,3,5];
++  assert.equal(parText(toPar({0:6,2:8},pars)),'+5');
++  assert.equal(parText(toPar({1:2},pars)),'-1');
++  assert.equal(parText(toPar({0:4,1:3},pars)),'Level');
++});
++test('the winner is compared on holes everyone scored',()=>{
++  assert.deepEqual(winner([{scores:{0:5,1:4}},{scores:{0:4}}]),{first:[1],margin:1,holes:1});
++  assert.deepEqual(winner([{scores:{0:4}},{scores:{0:4}}]),{first:[0,1],margin:0,holes:1});
++  assert.equal(winner([{scores:{0:4}}]),null);
++});
