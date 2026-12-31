@@ -1,101 +1,317 @@
+diff --git a/README.md b/README.md
+index 77e2706..f1306b4 100644
+--- a/README.md
++++ b/README.md
+@@ -10,6 +10,7 @@ Run: `npm.cmd start` (or F5 in VS Code). Test: `npm.cmd test`.
+ | docs/js/state.js | Data saved on the phone |
+ | docs/js/actions.js | What the buttons do |
+ | docs/js/cards.js | Stroke indexes for Stableford |
++| docs/js/tracer.js | The ball line for the camera |
+ | docs/js/views/ | Play, scorecard and setup screens |
+ | tests/ | Checks for the maths |
+ 
 diff --git a/docs/css/styles.css b/docs/css/styles.css
-index aecf02e..d7ccb5d 100644
+index d7ccb5d..b4c2050 100644
 --- a/docs/css/styles.css
 +++ b/docs/css/styles.css
-@@ -427,3 +427,11 @@ body *{font-family:var(--display)}
- .si{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 12px}
- .si .field{gap:2px;font-size:12px;text-align:center}
- .si .field input{padding:4px 0;font-size:18px}
+@@ -431,7 +431,19 @@ body *{font-family:var(--display)}
+ /* Hole map: drive distance, on the right, level with the reset button */
+ .drive{position:absolute;right:8px;bottom:100px;display:grid;place-items:center;width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;background-color:rgba(14,15,17,.7)}
+ .drive .icon{width:22px;height:22px}
+-.drive[aria-pressed=true]{background-color:var(--gold);color:#17130a}
++.drive[aria-pressed=true]{background:var(--gold);color:#17130a}
+ .drive-out{position:absolute;right:54px;bottom:100px;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:999px;background:rgba(14,15,17,.88);color:#fff;font-size:13px;white-space:nowrap}
+ .drive-out[hidden]{display:none}
+ .drive-out b{font-size:22px;color:var(--gold)}
 +
-+/* Hole map: drive distance, on the right, level with the reset button */
-+.drive{position:absolute;right:8px;bottom:100px;display:grid;place-items:center;width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;background-color:rgba(14,15,17,.7)}
-+.drive .icon{width:22px;height:22px}
-+.drive[aria-pressed=true]{background-color:var(--gold);color:#17130a}
-+.drive-out{position:absolute;right:54px;bottom:100px;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:999px;background:rgba(14,15,17,.88);color:#fff;font-size:13px;white-space:nowrap}
-+.drive-out[hidden]{display:none}
-+.drive-out b{font-size:22px;color:var(--gold)}
-diff --git a/docs/js/gps.js b/docs/js/gps.js
-index 87bd0d9..6c214a8 100644
---- a/docs/js/gps.js
-+++ b/docs/js/gps.js
-@@ -42,6 +42,15 @@ function both(a,b){
-   for(const k of ['fairway','bunker','teebox','water','stream','wood','trees','canopy'])d[k]=[...(a[k]||[]),...(b[k]||[])];
-   return d;
- }
-+// Tapping the club button again, or changing hole, closes it
-+export const driveKey=()=>`${S.rounds.length}:${S.c}:${S.hole}`;
-+function paintDrive(here){
-+  const out=$('#drive'); if(!out)return;
-+  const open=ui.drive===driveKey();
-+  out.hidden=!open;$('.drive').setAttribute('aria-pressed',open);
-+  if(open)out.innerHTML=here?`From tee <b>${Math.round(metres(hole().tee,here))} m</b>`:'Waiting for GPS';
-+}
-+
- export function live(){
-   paintGroup();
-   const g=$('#gps'); if(!g)return;
-@@ -52,6 +61,7 @@ export function live(){
-   const w=walking(), here=fix&&age<20?fix:null;
-   if($('#map'))drawMap($('#map'),w||hole(),here,w?both(shapes(course().name,w.prev),shapes(course().name,S.hole)):shapes(course().name,S.hole));
-   if(w)aimArrow(here,w.middle);
-+  paintDrive(here);
-   if($('#mid'))$('#mid').textContent=w?(here?Math.round(metres(here,w.middle)):'–'):dist('middle');
-   if($('#front')){$('#front').textContent=dist('front');$('#back').textContent=dist('back');}
- }
++/* Shot tracer camera */
++.tracer-btn{position:absolute;right:8px;bottom:56px;display:grid;place-items:center;width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;background-color:rgba(14,15,17,.7)}
++.tracer-btn .icon{width:22px;height:22px}
++.tracer{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px calc(env(safe-area-inset-bottom,0px) + 8px);background:#000}
++.tracer p{margin:0;text-align:center;font-size:15px}
++.tracer .stage{position:relative;flex:1;min-height:0}
++.tracer :is(video,canvas){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none}
++.tracer :is(.bar,.scrub){display:flex;gap:8px}
++.tracer .bar button{flex:1;padding:6px}
++.tracer .scrub input{flex:1;min-width:0;accent-color:#d4af5f}
++.tracer .scrub button{width:56px;font-size:24px}
 diff --git a/docs/js/main.js b/docs/js/main.js
-index 66c4f54..22a0463 100644
+index 22a0463..7459e4b 100644
 --- a/docs/js/main.js
 +++ b/docs/js/main.js
-@@ -1,6 +1,6 @@
- import {$,S,ui,hole,save} from './state.js';
- import {results,favRows} from './views/match.js';
--import {gps,startGps,live,mark,watchTees,atTee} from './gps.js';
-+import {gps,startGps,live,mark,watchTees,atTee,driveKey} from './gps.js';
- import {render} from './render.js';
- import {startCompass} from './compass.js';
- import {loadCourses} from './coursedata.js';
-@@ -57,7 +57,7 @@ app.addEventListener('click',e=>{
+@@ -8,6 +8,7 @@ import {sync,join,showCode,leave,keep} from './live.js';
+ import {paintGroup} from './views/group.js';
+ import {setMode,saveCard} from './views/done.js';
+ import {scan,stopCamera} from './scan.js';
++import {openCamera} from './views/camera.js';
+ import {go,step,startMatch,score,next,arrived,finish,report,backup,restore,paste,saveName,addCourse,endGame} from './actions.js';
+ 
+ // Lets iPhones show the pressed state the moment a finger lands
+@@ -57,7 +58,7 @@ app.addEventListener('click',e=>{
    else if(d.f)favourite(t);
    else if(d.o){ui.pick=d.o;render();}
    else if(d.h){ui.view='play';go(+d.h);}
--  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,finish,report,backup,restore,
-+  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,drive:()=>{ui.drive=ui.drive===driveKey()?null:driveKey();live();},finish,report,backup,restore,
+-  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,drive:()=>{ui.drive=ui.drive===driveKey()?null:driveKey();live();},finish,report,backup,restore,
++  else ({prev:()=>step(-1),nxt:()=>step(1),minus:()=>score(-1),plus:()=>score(1),save:()=>{startCompass();next();},compass:startCompass,arrived,camera:openCamera,drive:()=>{ui.drive=ui.drive===driveKey()?null:driveKey();live();},finish,report,backup,restore,
      match:()=>{ui.pick=null;ui.view='match';render();},addCourse,
      editRound:()=>{ui.draft={...S.rounds[ui.held].scores};ui.view='edit';render();},
      saveRound:()=>{Object.assign(S.rounds[ui.held],{scores:ui.draft,locked:true});ui.held=null;ui.view='stats';save();render();},
+diff --git a/docs/js/tracer.js b/docs/js/tracer.js
+new file mode 100644
+index 0000000..da48a0f
+--- /dev/null
++++ b/docs/js/tracer.js
+@@ -0,0 +1,23 @@
++// The path of the ball through the points tapped on the video. Pure, so it can be tested in Node.
++// Each mark is {t: seconds into the clip, x, y: place in the picture}. Returns the line as far as time t
++export function trace(marks,t,steps=16){
++  const m=[...marks].sort((a,b)=>a.t-b.t), out=[];
++  if(!m.length||t<m[0].t)return out;
++  // A smooth curve that passes through every mark
++  const bend=(a,b,c,d,u)=>.5*(2*b+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u*u*u);
++  out.push({x:m[0].x,y:m[0].y});
++  for(let i=0;i<m.length-1;i++){
++    const a=m[i-1]||m[i], b=m[i], c=m[i+1], d=m[i+2]||c;
++    for(let n=1;n<=steps;n++){
++      const u=n/steps;
++      if(b.t+(c.t-b.t)*u>t)return out;
++      out.push({x:bend(a.x,b.x,c.x,d.x,u),y:bend(a.y,b.y,c.y,d.y,u)});
++    }
++  }
++  return out;
++}
++// Where a tap lands on a picture that is fitted inside its box with bars round it, or null on a bar
++export function onPicture(x,y,boxW,boxH,w,h){
++  const k=Math.min(boxW/w,boxH/h), px=(x-(boxW-w*k)/2)/k, py=(y-(boxH-h*k)/2)/k;
++  return px<0||py<0||px>w||py>h?null:{x:px,y:py};
++}
 diff --git a/docs/js/version.js b/docs/js/version.js
-index 14e9f77..1e799e5 100644
+index 1e799e5..4c648ef 100644
 --- a/docs/js/version.js
 +++ b/docs/js/version.js
 @@ -1,2 +1,2 @@
  // Shown under Restore a backup on the Profile page. Raise it with the cache name in sw.js
--export const VERSION='0.8.0';
-+export const VERSION='0.9.0';
+-export const VERSION='0.9.0';
++export const VERSION='0.10.0';
+diff --git a/docs/js/views/camera.js b/docs/js/views/camera.js
+new file mode 100644
+index 0000000..46f2ee0
+--- /dev/null
++++ b/docs/js/views/camera.js
+@@ -0,0 +1,164 @@
++// Films a shot, then draws a red line through the ball's positions as tapped on the video.
++// It sits over the app, so GPS and live game updates never redraw it
++import {trace,onPicture} from '../tracer.js';
++
++const LIMIT=60, STEP=.2;
++let box=null, stream=null, recorder=null, url='', length=0, marks=[], frame=0, saved=null, limit=0, session=0;
++
++const $=s=>box.querySelector(s);
++const type=()=>['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
++const screen=(title,body,buttons)=>{
++  box.innerHTML=`<p role="status">${title}</p><div class="stage">${body}</div><div class="bar">${buttons}<button data-t="close">Close</button></div>`;
++};
++const button=(t,label,primary)=>`<button data-t="${t}"${primary?' class="primary"':''}>${label}</button>`;
++
++export function openCamera(){
++  if(box)return;
++  box=document.createElement('div');box.className='tracer';
++  box.onclick=e=>{const b=e.target.closest('[data-t]');if(b)actions[b.dataset.t]();};
++  document.body.append(box);live();
++}
++function stopStream(){stream?.getTracks().forEach(t=>t.stop());stream=null;}
++// Ends anything still running, so a late camera or recording cannot come back after closing
++function reset(){
++  session++;cancelAnimationFrame(frame);clearTimeout(limit);
++  if(recorder?.state==='recording')recorder.stop();
++  recorder=null;stopStream();
++  $('video')?.pause();
++  if(url)URL.revokeObjectURL(url);
++  url='';marks=[];saved=null;
++}
++async function live(){
++  reset();
++  const mine=session;
++  screen('Opening the camera','<video muted playsinline autoplay></video>','');
++  try{
++    const got=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
++    if(mine!==session){got.getTracks().forEach(t=>t.stop());return;}
++    stream=got;
++    screen('Hold still, with the ball and its flight in view','<video muted playsinline autoplay></video>',button('record','Record',true));
++    $('video').srcObject=stream;
++  }catch{
++    if(mine===session)screen('Could not open the camera. Allow camera access and try again.','','');
++  }
++}
++function record(){
++  if(!window.MediaRecorder)return alert('This phone cannot record video in the browser');
++  const mine=session, parts=[], began=performance.now();
++  recorder=new MediaRecorder(stream,{mimeType:type(),videoBitsPerSecond:6e6});
++  recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
++  recorder.onstop=()=>{
++    if(mine!==session)return;
++    length=(performance.now()-began)/1000;clearTimeout(limit);stopStream();
++    url=URL.createObjectURL(new Blob(parts,{type:parts[0]?.type}));mark();
++  };
++  recorder.start();limit=setTimeout(stop,LIMIT*1000);
++  screen('Recording','<video muted playsinline autoplay></video>',button('stop','Stop',true));
++  $('video').srcObject=stream;
++}
++function stop(){if(recorder?.state==='recording')recorder.stop();}
++
++// The recorded clip with the line over it
++function player(title,buttons,extra=''){
++  screen(title,`<video muted playsinline preload="auto"></video><canvas></canvas>`,buttons);
++  $('.bar').insertAdjacentHTML('beforebegin',extra);
++  const video=$('video');
++  video.src=url;
++  video.onloadedmetadata=()=>{
++    // Some phones do not know a fresh recording's length until they have looked for its end
++    if(video.duration===Infinity){video.ontimeupdate=()=>{video.ontimeupdate=null;video.currentTime=0;};video.currentTime=1e7;}
++    else video.currentTime=.001;
++  };
++  return video;
++}
++// The red line, with a bright dot where the ball is
++function line(g,w,t){
++  const pts=trace(marks,t); if(!pts.length)return;
++  const size=Math.max(3,w/180);
++  g.lineCap=g.lineJoin='round';
++  g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](p.x,p.y));
++  g.shadowColor='#ff1f1f';g.shadowBlur=size*3;g.strokeStyle='#ff2a2a';g.lineWidth=size;g.stroke();
++  const end=pts.at(-1);
++  g.beginPath();g.arc(end.x,end.y,size,0,7);g.fillStyle='#fff';g.fill();
++  g.shadowBlur=0;
++}
++function paint(dots){
++  const video=$('video'), cv=$('canvas'); if(!video||!cv)return;
++  if(video.videoWidth&&cv.width!==video.videoWidth){cv.width=video.videoWidth;cv.height=video.videoHeight;}
++  const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);
++  line(g,cv.width,dots?Infinity:video.currentTime);
++  if(dots)for(const m of marks){g.beginPath();g.arc(m.x,m.y,Math.max(4,cv.width/160),0,7);g.strokeStyle='#ffd100';g.lineWidth=Math.max(2,cv.width/400);g.stroke();}
++  frame=requestAnimationFrame(()=>paint(dots));
++}
++const hint=()=>marks.length?`${marks.length} point${marks.length>1?'s':''}. Tap the ball again, or show the line`:'Slide to the hit, then tap the ball';
++function mark(){
++  cancelAnimationFrame(frame);
++  const at=marks.length?marks.at(-1).t:0;
++  const video=player(hint(),button('undo','Undo')+button('show','Show line',true),
++    `<div class="scrub"><button data-t="back" aria-label="Back a moment">‹</button><input type="range" min="0" max="${length}" step="0.03" value="${at}" aria-label="Move through the video"><button data-t="on" aria-label="Forward a moment">›</button></div>`);
++  video.onseeked=()=>{$('input').value=video.currentTime;};
++  video.onloadeddata=()=>{if(at)video.currentTime=at;};
++  $('input').oninput=e=>{video.currentTime=+e.target.value;};
++  $('canvas').onpointerdown=e=>{
++    const cv=e.currentTarget, r=cv.getBoundingClientRect();
++    const p=video.videoWidth&&onPicture(e.clientX-r.left,e.clientY-r.top,r.width,r.height,video.videoWidth,video.videoHeight);
++    if(!p)return;
++    // A second tap at the same moment moves that point
++    const t=video.currentTime;
++    marks=[...marks.filter(m=>Math.abs(m.t-t)>.05),{t,...p}];
++    $('[role=status]').textContent=hint();
++    // Jump on, ready for the next tap
++    video.currentTime=Math.min(length,t+STEP);
++  };
++  paint(true);
++}
++function show(){
++  if(marks.length<2)return alert('Tap the ball at least twice, at different moments');
++  cancelAnimationFrame(frame);
++  const video=player('Your shot',button('edit','Edit')+button('replay','Replay')+button('save','Save video',true)+button('again','New shot'));
++  video.onloadeddata=()=>video.play().catch(()=>{});
++  paint(false);
++}
++// Plays the clip once more onto a canvas with the line, and records that
++function save(){
++  const video=$('video'), out=document.createElement('canvas');
++  if(!out.captureStream||!video.videoWidth)return alert('This phone cannot save the video. Screen record the replay instead.');
++  const mine=session;
++  cancelAnimationFrame(frame);
++  out.width=video.videoWidth;out.height=video.videoHeight;
++  const g=out.getContext('2d'), parts=[];
++  const draw=()=>{g.drawImage(video,0,0,out.width,out.height);line(g,out.width,video.currentTime);};
++  const tick=()=>{draw();paint1();if(!video.ended)frame=requestAnimationFrame(tick);};
++  // The person sees the same picture being saved
++  const paint1=()=>{const cv=$('canvas');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);line(cv.getContext('2d'),cv.width,video.currentTime);};
++  $('.bar').innerHTML=button('close','Close');$('[role=status]').textContent='Saving, this takes as long as the clip';
++  video.pause();video.onended=null;
++  video.onseeked=()=>{
++    video.onseeked=null;draw();
++    recorder=new MediaRecorder(out.captureStream(30),{mimeType:type(),videoBitsPerSecond:6e6});
++    recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
++    recorder.onstop=()=>{
++      if(mine!==session)return;
++      const kind=parts[0]?.type||type();
++      saved=new File(parts,`golf-shot.${kind.includes('mp4')?'mp4':'webm'}`,{type:kind});
++      $('[role=status]').textContent='Video ready';
++      $('.bar').innerHTML=button('share','Share or download',true)+button('again','New shot')+button('close','Close');
++    };
++    video.onended=()=>setTimeout(()=>{if(mine===session)stop();},200);
++    recorder.start();video.play().then(tick,()=>stop());
++  };
++  video.currentTime=0;
++}
++async function share(){
++  if(navigator.canShare?.({files:[saved]})){
++    try{await navigator.share({files:[saved]});return;}catch(e){if(e.name==='AbortError')return;}
++  }
++  const a=document.createElement('a'), link=URL.createObjectURL(saved);
++  a.href=link;a.download=saved.name;a.click();setTimeout(()=>URL.revokeObjectURL(link),10000);
++}
++function close(){reset();box.remove();box=null;}
++const step=d=>{const v=$('video');v.currentTime=Math.max(0,Math.min(length,v.currentTime+d));};
++const actions={close,record,stop,show,save,share,again:live,edit:mark,
++  undo:()=>{marks.pop();$('[role=status]').textContent=hint();},
++  back:()=>step(-.05),on:()=>step(.05),
++  replay:()=>{const v=$('video');v.currentTime=0;v.play();}};
 diff --git a/docs/js/views/play.js b/docs/js/views/play.js
-index 7d0aa7b..4644157 100644
+index 4644157..903b6f0 100644
 --- a/docs/js/views/play.js
 +++ b/docs/js/views/play.js
-@@ -2,10 +2,12 @@ import {PARS} from '../clubs.js';
- import {S,hole,course,walking} from '../state.js';
- import {grouped,mine} from '../live.js';
+@@ -4,10 +4,12 @@ import {grouped,mine} from '../live.js';
  import {groupRow} from './group.js';
-+// Across from the reset button: how far you are from this hole's tee
-+const DRIVE='<button class="drive" data-a="drive" aria-label="Distance from the tee to where you are" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2 10.5 18H6a2.5 2.5 0 0 1 0-5l6 1M18 18.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3z"/></svg></button><div id="drive" class="drive-out" role="status" hidden></div>';
+ // Across from the reset button: how far you are from this hole's tee
+ const DRIVE='<button class="drive" data-a="drive" aria-label="Distance from the tee to where you are" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2 10.5 18H6a2.5 2.5 0 0 1 0-5l6 1M18 18.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3z"/></svg></button><div id="drive" class="drive-out" role="status" hidden></div>';
++// Under the club button, level with the map switch
++const CAMERA='<button class="tracer-btn" data-a="camera" aria-label="Film a shot and trace the ball"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg></button>';
  export function playView(){
    const h=hole(), w=walking(), n=mine()[S.hole]??h.par;
    const unsure=!PARS[course().name]&&course().holes.every(x=>x.par===4);
--  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div><small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
-+  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div>'+(w?'':DRIVE)+'<small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
+-  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div>'+(w?'':DRIVE)+'<small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
++  return `<section class="map glass">${h.tee&&h.middle?'<canvas id="map" role="img" aria-label="Map of this hole. Tap to set a lay-up point"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset" aria-label="Reset the view">⟲</button><button data-z="style" aria-label="Switch between drawn map and satellite">◐</button></div>'+(w?'':DRIVE)+CAMERA+'<small class="credit">Imagery © Esri · Map © OpenStreetMap</small>':'<div class="nomap"><p>No map for this hole yet. Set its tee and middle of the green.</p><button data-v="setup">Set up this hole</button></div>'}
        ${w?'<div class="yards"><div class="main">Next tee<b id="mid">–</b>metres</div></div>':'<div class="yards"><div>Back<b id="back">–</b></div><div class="main">Middle<b id="mid">–</b>metres</div><div>Front<b id="front">–</b></div></div>'}
        ${w?'<button id="arrow" class="tee-arrow waiting" data-a="compass"><i><svg viewBox="0 0 64 72" aria-hidden="true"><path class="lit" d="M32 1 10 69 32 53Z"/><path class="shade" d="M32 1 54 69 32 53Z"/><path class="edge" d="M32 1 54 69 32 53 10 69Z"/></svg></i><span role="status">Tap for compass</span></button>':''}
        <div id="gps" class="gps" role="status"></div>
 diff --git a/docs/sw.js b/docs/sw.js
-index 18b83c2..b81dc5c 100644
+index b81dc5c..4ce1ce0 100644
 --- a/docs/sw.js
 +++ b/docs/sw.js
 @@ -1,4 +1,4 @@
--const C='golf-v0.8.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/cards.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
-+const C='golf-v0.9.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/cards.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
+-const C='golf-v0.9.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/cards.js','js/version.js','js/views/group.js','js/scan.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
++const C='golf-v0.10.0',F=['./','index.html','css/styles.css','js/main.js','js/state.js','js/geo.js','js/compass.js','js/gps.js','js/render.js','js/actions.js','js/views/shared.js','js/views/match.js','js/views/play.js','js/views/card.js','js/views/setup.js','manifest.webmanifest','logo-192.png','logo-512.png','logo-180.png','bg-wide.jpg','star-on.svg','star-off.svg','js/clubs.js','bg.jpg','mark.png','bg-dark.jpg','fonts/clubhouse.woff2','js/views/home.js','js/views/pages.js','js/map.js','js/art.js','js/coursedata.js','js/imagery.js','js/config.js','courses.json','js/views/club.js','js/views/done.js','sunset.jpg','js/live.js','js/scores.js','js/cards.js','js/version.js','js/views/group.js','js/scan.js','js/tracer.js','js/views/camera.js','js/views/game.js','vendor/qrcode.js','vendor/jsQR.js'];
  self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
  self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
  // Fresh copy when signal is good, saved copy after 2.5s or when offline
+diff --git a/tests/tracer.test.mjs b/tests/tracer.test.mjs
+new file mode 100644
+index 0000000..e567d64
+--- /dev/null
++++ b/tests/tracer.test.mjs
+@@ -0,0 +1,18 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {trace,onPicture} from '../docs/js/tracer.js';
++
++const marks=[{t:3,x:80,y:20},{t:1,x:0,y:100},{t:2,x:40,y:40}];
++test('the line starts at the hit and passes through every mark',()=>{
++  assert.deepEqual(trace(marks,.5),[]);
++  const all=trace(marks,9,4);
++  assert.deepEqual([all[0],all[4],all[8]],[{x:0,y:100},{x:40,y:40},{x:80,y:20}]);
++  assert.equal(all.length,9);
++});
++test('the line grows with the video',()=>{
++  assert.deepEqual(trace(marks,2,4).at(-1),{x:40,y:40});
++});
++test('taps on the bars beside the picture are ignored',()=>{
++  assert.deepEqual(onPicture(50,100,100,200,200,200),{x:100,y:100});
++  assert.equal(onPicture(50,10,100,200,200,200),null);
++});
